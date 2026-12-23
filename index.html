@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MVP Demos · 游戏与流体特效实验室</title>
-<meta name="description" content="四个点开就能玩的小样：五档精度的 3D 体积纹理流体、浏览器里实时求解的 20 层体积流体、直升机旋翼下洗沙尘、一局六波首领战动作游戏。零依赖，免安装。">
+<meta name="description" content="五个点开就能玩的小样：14 种魔法与面片、多层、体积三条流体路线、五档精度的 3D 体积纹理流体、浏览器里实时求解的 20 层体积流体、直升机旋翼下洗沙尘、一局六波首领战动作游戏。零依赖，免安装。">
 <meta name="theme-color" content="#0b0e13">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath stroke='%23f0a24a' d='M3 21l13 6 13-6'/%3E%3Cpath stroke='%2389a' d='M3 15.5l13 6 13-6'/%3E%3Cpath stroke='%2356c7e0' d='M16 4l13 6-13 6-13-6z'/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -50,7 +50,7 @@ h2{font-size:28px;line-height:1.3;font-weight:700}.lead{margin-top:8px;color:var
 .scroll{overflow-x:auto;max-width:100%}table{width:100%;border-collapse:collapse;font-size:14.5px}th,td{padding:9px 0 9px 12px;text-align:right;border-bottom:1px solid var(--line);line-height:1.4}th:first-child,td:first-child{text-align:left;padding-left:0}th{color:var(--dim);font-weight:400;font-size:13px;vertical-align:bottom}td b{font-size:18px}td:first-child{color:var(--mid)}
 .note{margin-top:14px;color:var(--dim);font-size:13.5px;line-height:1.65;text-wrap:pretty}
 .local{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:start}.local p+p{margin-top:10px}
-.cmd{position:relative;border:1px solid var(--line);border-radius:10px;background:#0d1218;overflow:hidden}.cmd pre{margin:0;padding:20px 22px;overflow-x:auto;font:14px/1.95 var(--mono);color:#d6e2ea}.cmd button{position:absolute;top:10px;right:10px;height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:6px;background:var(--panel2);color:var(--mid);font:inherit;font-size:13px;cursor:pointer}.cmd button:hover{color:#fff;border-color:var(--a)}
+.cmd{position:relative;border:1px solid var(--line);border-radius:10px;background:#0d1218;overflow:hidden}.cmd pre{margin:0;padding:20px 22px;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.95 var(--mono);color:#d6e2ea}.cmd button{position:absolute;top:10px;right:10px;height:30px;padding:0 12px;border:1px solid var(--line2);border-radius:6px;background:var(--panel2);color:var(--mid);font:inherit;font-size:13px;cursor:pointer}.cmd button:hover{color:#fff;border-color:var(--a)}
 code{font-family:var(--mono);font-size:.92em;color:#d6e2ea;overflow-wrap:anywhere}
 footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);font-size:13.5px}footer p+p{margin-top:4px}
 @media (max-width:1100px){nav a{padding-inline:8px;font-size:13px}.tag{display:none}.hero{gap:32px}}
@@ -64,25 +64,38 @@ footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);fon
 <header><div class="wrap">
   <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke-width="2.4" stroke-linejoin="round"><path stroke="#f0a24a" d="M3 21l13 6 13-6"/><path stroke="#8899aa" d="M3 15.5l13 6 13-6"/><path stroke="#56c7e0" d="M16 4l13 6-13 6-13-6z"/></g></svg>MVP Demos · 游戏与流体特效实验室</a>
   <span class="tag">零依赖 · 点开即玩</span>
-  <nav aria-label="快捷入口"><a class="on" href="demo/volumetric-3d-lab.html">▶ 3D 体积纹理实验室</a><a href="demo/fluid-lab.html">▶ 多层流体 WebGL2 实验室</a><a href="demos/starblade-echo/index.html">⚔️ 在线玩星刃回响</a><a href="#gallery">🎬 实机 GIF 画廊</a><a href="#local">📦 本地 Godot 启动</a></nav>
+  <nav aria-label="快捷入口"><a class="on" href="demo/magic-vfx-lab.html">▶ 14 魔法与三流体实验室</a><a href="demo/volumetric-3d-lab.html">▶ 3D 体积纹理实验室</a><a href="demo/fluid-lab.html">▶ 多层流体 WebGL2 实验室</a><a href="demos/starblade-echo/index.html">⚔️ 在线玩星刃回响</a><a href="#gallery">🎬 实机 GIF 画廊</a><a href="#local">📦 本地 Godot 启动</a></nav>
 </div></header>
 <main id="top">
   <div class="wrap hero">
     <div>
       <h1>烟撞上墙，会绕着走。</h1>
-      <p>二十层流体在浏览器里实时求解。墙挡得住烟，树会被旋翼吹弯，火顺风往下烧，水雾能把火浇灭。同一段绕流也可以换成五档 3D 体积纹理，在新实验室里并排看精度和耗时。每一处都可以动手试。</p>
-      <div class="cta"><a class="btn go" href="demo/volumetric-3d-lab.html">▶ 打开 3D 体积纹理实验室</a><a class="btn" href="demo/fluid-lab.html">▶ 打开多层流体实验室</a><a class="btn" href="demos/starblade-echo/index.html">⚔️ 玩一局星刃回响</a></div>
+      <p>二十层流体在浏览器里实时求解。墙挡得住烟，树会被旋翼吹弯，火顺风往下烧，水雾能把火浇灭。14 种魔法和面片、多层、体积三条流体路线可以在同一个实验室里点开放。五档 3D 体积纹理仍可并排看精度和耗时。每一处都可以动手试。</p>
+      <div class="cta"><a class="btn go" href="demo/magic-vfx-lab.html">▶ 14 魔法与三流体实验室</a><a class="btn" href="demo/volumetric-3d-lab.html">▶ 打开 3D 体积纹理实验室</a><a class="btn" href="demo/fluid-lab.html">▶ 打开多层流体实验室</a><a class="btn" href="demos/starblade-echo/index.html">⚔️ 玩一局星刃回响</a></div>
       <small>需要支持 WebGL2 的浏览器。不支持时自动换成 CPU 简化版。</small>
     </div>
     <figure class="shot" data-gif><img src="images/gif00-hero-showcase.gif" alt="多层体积流体实机动图" fetchpriority="high"><div class="sk"><svg><use href="#slices"/></svg><span>动图加载中</span></div></figure>
   </div>
   <section id="demos"><div class="wrap">
-    <h2>四个 MVP Demo</h2>
+    <h2>五个 MVP Demo</h2>
     <div class="cards">
       <article class="card main">
+        <img class="fit" src="images/gif09-three-fluids.gif" width="960" height="360" alt="面片、多层与体积三条流体路线，斜 45 度与平视 15 度">
+        <div class="in">
+          <h3>三流体对比与游戏生产级 14 类魔法特效库<span>主推</span></h3>
+          <p>同一段燃烧的烟，面片、20 层错位叠层和体积纹理三条路线并排。旁边 14 种魔法可以单发放，也可以推动体积里的烟。</p>
+          <ul>
+            <li>Godot 4.8 .NET，RTX 5070 Laptop 独显，Vulkan Forward+，1920×1080：14 种同放整帧 <b>2.956 ms</b>，接通体积 T1 后 <b>3.209 ms</b></li>
+            <li>体积 T2 模拟 <b>0.422 ms</b>，15° 层纹 <b>0.82</b>。多层 <code>layer20x3</code> 的 15° 层纹 <b>0.85</b>，高处稀烟仍有短横刺</li>
+            <li>网页实验室是 WebGL2。Intel 核显上 14 种单发 <b>0.21–1.56 ms</b>，三流体 15° 层纹多层 <b>1.98</b>、体积 <b>1.95</b>，耦合 T1 <b>113–226 FPS</b></li>
+          </ul>
+          <div class="acts"><a class="btn go" href="demo/magic-vfx-lab.html">▶ 14 魔法与三流体实验室</a><a class="btn" href="#gallery">🎬 看三张实机拼图</a></div>
+        </div>
+      </article>
+      <article class="card">
         <img class="fit" src="images/gif08-precision-tiers.gif" width="960" height="360" alt="场景1的T0到T4与场景3绕柱T2，六格同一起始帧">
         <div class="in">
-          <h3>多精度 3D 体积纹理流体对比实验室<span>主推</span></h3>
+          <h3>多精度 3D 体积纹理流体对比实验室</h3>
           <p>同一段烟，五档 3D 体积纹理并排。T0 最省，T4 最细，T2 是 2026-12-22 实测里的甜点。</p>
           <ul>
             <li>Godot 4.8 .NET，RTX 5070 独显，1280×720：T2 <b>0.72 ms</b>（22.8 MB），T4 RGBA16F 全分辨率 <b>2.23 ms</b>（178.6 MB）</li>
@@ -157,6 +170,12 @@ footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);fon
         <figcaption><strong>⑦ 《星刃回响》连斩与晶柱清弹</strong>连斩攒满晶柱，共振清掉周围的弹幕。<a href="demos/starblade-echo/index.html">在线开玩</a></figcaption></figure>
       <figure class="wide"><div class="shot" data-gif="demo/volumetric-3d-lab.html"><img src="images/gif08-precision-tiers.gif" alt="场景1的T0到T4与场景3绕柱T2" loading="lazy" decoding="async"><div class="sk"><svg><use href="#slices"/></svg><span>动图加载中</span></div></div>
         <figcaption><strong>⑧ 多精度 3D 体积纹理，T0–T4 与绕柱</strong>上排是场景 1 的 T0、T1、T2，下排是 T3、T4 和场景 3 绕柱 T2。六格同一起始帧。Godot 4.8 .NET，RTX 5070 独显。<a href="demo/volumetric-3d-lab.html">打开 3D 体积纹理实验室</a></figcaption></figure>
+      <figure class="wide"><div class="shot" data-gif="demo/magic-vfx-lab.html"><img src="images/gif09-three-fluids.gif" alt="面片、多层与体积，斜视与平视" loading="lazy" decoding="async"><div class="sk"><svg><use href="#slices"/></svg><span>动图加载中</span></div></div>
+        <figcaption><strong>⑨ 三条流体，斜 45° 与平视 15°</strong>上排面片、多层 <code>layer20x3</code>、体积 T2，机位 45°。下排同一三条路线，机位 15°。Godot 4.8 .NET，RTX 5070 Laptop 独显，1280×720 连拍。<a href="demo/magic-vfx-lab.html">打开三流体实验室</a></figcaption></figure>
+      <figure><div class="shot" data-gif="demo/magic-vfx-lab.html"><img src="images/gif10-magic-fire-storm.gif" alt="烟雾、火焰、爆炸、电流、闪电、落雷、陨石与爆炸推动体积烟" loading="lazy" decoding="async"><div class="sk"><svg><use href="#slices"/></svg><span>动图加载中</span></div></div>
+        <figcaption><strong>⑩ 烟、火、雷与陨石</strong>烟雾、火焰、爆炸、电流、连锁闪电、落雷、陨石，最后一格是爆炸推动体积里的烟。同一张显卡，1280×720。<a href="demo/magic-vfx-lab.html">在网页里施放</a></figcaption></figure>
+      <figure><div class="shot" data-gif="demo/magic-vfx-lab.html"><img src="images/gif11-magic-ice-earth.gif" alt="水流、冰、土、植物、泥潭与陨石推动体积烟" loading="lazy" decoding="async"><div class="sk"><svg><use href="#slices"/></svg><span>动图加载中</span></div></div>
+        <figcaption><strong>⑪ 水、冰、土与植物</strong>水流、冰锥、冰柱、土块、植物纠缠、植物鞭打、泥潭，最后一格是陨石推动体积里的烟。<a href="demo/magic-vfx-lab.html">在网页里施放</a></figcaption></figure>
     </div>
   </div></section>
   <section id="tech"><div class="wrap">
@@ -187,10 +206,41 @@ footer{padding:28px 0 44px;border-top:1px solid var(--line);color:var(--dim);fon
       <p class="note">日期 2026-12-22。Godot 列为 Vulkan Forward+。T2 是甜点，也是效率最高的一档；T2 半分相对全分的 PSNR 为 55.44 dB，同档面片堆叠是 2.04 ms。T4 是 RGBA16F 全分辨率，画质最佳，同档面片堆叠是 4.04 ms。网页两列都是 volumetric-3d-lab.html，视口 1560×768，分别标明 Intel 核显和 RTX 5070 独显。独显上 T2 同样是甜点与效率最高，T4 画质最佳。</p>
       <p class="note">旧多层流体提速：网页 fluid-lab.html 在 Intel 核显（20 层 preset=1）由旧参数 29.6 FPS（31.9 ms）提升到 80.0 FPS（11.1 ms）。preset=5 在 Intel 核显是 104.7 FPS / 8.4 ms，在 RTX 5070 独显是 320.7 FPS / 2.4 ms。Godot 多层版切换停顿 hitch_max_ms 由 131.69 ms 降到 9.27 ms。</p>
       <p class="note">Windows 设置 → 系统 → 屏幕 → 显示卡，把 Chrome 设为高性能后重启，浏览器可以由核显切到独显。</p></div>
+      <div class="box full"><h3>游戏流体技术选型决策表</h3><div class="scroll"><table>
+        <thead><tr><th>需求</th><th>选用</th><th>依据（RTX 5070 Laptop，1920×1080）</th></tr></thead>
+        <tbody>
+          <tr><td>相机锁死</td><td>面片</td><td>15° 层纹 <b>1.06</b>，仍是一张平板</td></tr>
+          <tr><td>俯仰自由</td><td><code>layer20x3</code></td><td>15° 层纹 <b>0.85</b>，高处仍有短横刺</td></tr>
+          <tr><td>要真实厚度</td><td>体积 T1 / T2</td><td>T2 模拟 <b>0.422 ms</b>，15° 层纹 <b>0.82</b></td></tr>
+          <tr><td>魔法推动烟</td><td>体积 T1 耦合</td><td>14 种同放整帧 <b>3.209 ms</b></td></tr>
+          <tr><td>只放粒子</td><td>不接流体</td><td>14 种同放整帧 <b>2.956 ms</b></td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Godot 4.8 .NET，NVIDIA GeForce RTX 5070 Laptop GPU，Vulkan，Forward+，1920×1080。层纹越接近 1 越好，15° 不高于 4。多层在 15° 靠错位取样去掉了大条纹，要真实厚度感仍选体积 T1 或 T2。</p>
+      <h3>14 种魔法单发（同一张显卡，1920×1080，高档）</h3><div class="scroll"><table>
+        <thead><tr><th>魔法</th><th>高档 ms</th><th>上限 ms</th></tr></thead>
+        <tbody>
+          <tr><td>烟雾</td><td><b>0.2065</b></td><td>0.3</td></tr>
+          <tr><td>火焰</td><td><b>0.25</b></td><td>0.3</td></tr>
+          <tr><td>爆炸</td><td><b>0.542</b></td><td>0.6</td></tr>
+          <tr><td>电流</td><td><b>0.111</b></td><td>0.3</td></tr>
+          <tr><td>连锁闪电</td><td><b>0.171</b></td><td>0.35</td></tr>
+          <tr><td>落雷</td><td><b>0.388</b></td><td>0.4</td></tr>
+          <tr><td>水流</td><td><b>0.182</b></td><td>0.3</td></tr>
+          <tr><td>冰锥</td><td><b>0.157</b></td><td>0.3</td></tr>
+          <tr><td>冰柱</td><td><b>0.2945</b></td><td>0.4</td></tr>
+          <tr><td>土块</td><td><b>0.2255</b></td><td>0.4</td></tr>
+          <tr><td>陨石</td><td><b>0.8705</b></td><td>1.1</td></tr>
+          <tr><td>植物纠缠</td><td><b>0.116</b></td><td>0.3</td></tr>
+          <tr><td>植物鞭打</td><td><b>0.085</b></td><td>0.2</td></tr>
+          <tr><td>泥潭</td><td><b>0.1005</b></td><td>0.3</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">上表是 Godot 竞技场高档单发，不是 14 个相加。14 种同时放是 2.956 ms，上限 6 ms。WebGL2、Intel 核显、画布不超过约 120 万像素：14 种单发 0.21–1.56 ms，三流体 15° 层纹多层 1.98、体积 1.95，接通体积 T1 后连续施放 113–226 FPS。两套数字显卡和分辨率都不同，不能横比。</p></div>
     </div>
   </div></section>
   <section id="local"><div class="wrap local">
-    <div><h2>本地运行完整 Godot 4.8 .NET 原生版</h2><p class="lead">下载仓库后，在仓库根目录打开命令提示符，依次执行右边三行。第二行换成本机 Godot 4.8 .NET 的实际路径。编译需要 .NET SDK。</p><p class="lead">只想在本地看这个网页，双击根目录的 <code>demo-hub.cmd</code> 即可，需要先装好 Node.js。</p><p class="lead">多精度对比在本机双击 <code>demos/volumetric-3d-fluid-benchmark/play.cmd</code>，五档精度和绕柱场景都在面板里切。</p></div>
+    <div><h2>本地运行完整 Godot 4.8 .NET 原生版</h2><p class="lead">下载仓库后，在仓库根目录打开命令提示符，依次执行右边三行。第二行换成本机 Godot 4.8 .NET 的实际路径。编译需要 .NET SDK。</p><p class="lead">只想在本地看这个网页，双击根目录的 <code>demo-hub.cmd</code> 即可，需要先装好 Node.js。</p><p class="lead">多精度对比在本机双击 <code>demos/volumetric-3d-fluid-benchmark/play.cmd</code>，五档精度和绕柱场景都在面板里切。14 种魔法与三流体对比双击 <code>demos/magic-vfx-fluid-arena/play.cmd</code>。</p></div>
     <div class="cmd"><pre id="cmds">cd demos\multilayer-volumetric-fluid-demo
 set GODOT_NET_EXE=D:\Godot\Godot_Mono.exe
 play.cmd</pre><button type="button" id="copy">复制</button></div>
