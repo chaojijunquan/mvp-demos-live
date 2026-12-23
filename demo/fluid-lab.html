@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>多层面片体积流体实验室</title>
+<meta name="description" content="浏览器里实时求解的 5 / 10 / 20 层三维流体：绕墙、翻墙、穿雾、下洗、森林火、火焰龙卷、重雾与爆轰。单文件，零依赖。">
+<meta name="theme-color" content="#0b0e13">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath stroke='%23f0a24a' d='M3 21l13 6 13-6'/%3E%3Cpath stroke='%2389a' d='M3 15.5l13 6 13-6'/%3E%3Cpath stroke='%2356c7e0' d='M16 4l13 6-13 6-13-6z'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0e13;--panel:rgba(13,17,22,.88);--line:rgba(170,200,220,.14);--line2:rgba(170,200,220,.26);--ink:#e8eef2;--dim:#93a2ae;--a:#56c7e0;--b:#f0a24a;--num:Bahnschrift,"DIN Alternate","Segoe UI",sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:13px/1.5 "Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}#cpu{display:none}.flat #cpu{display:block}.flat #gl,.flat [data-gl]{display:none!important}
+button,input,output{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+#stage{position:fixed;inset:0 300px 0 0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;transition:right .22s cubic-bezier(.2,.7,.2,1);text-shadow:0 1px 3px rgba(0,0,0,.65)}.closed #stage{right:0}
+.cap{padding:18px 22px 40px;background:linear-gradient(rgba(6,9,13,.8),rgba(6,9,13,.5) 55%,rgba(6,9,13,0))}
+.cap h1{margin:0;font-size:22px;font-weight:600;line-height:1.25;display:flex;align-items:baseline;gap:10px}.cap h1 b{font:600 22px/1 var(--num);color:var(--a)}
+.cap p{margin:6px 0 0;max-width:47em;font-size:13.5px;color:#d3dde4;text-wrap:pretty}#auto{display:block;color:var(--b)}
+.foot{padding:44px 22px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(rgba(6,9,13,0),rgba(6,9,13,.66))}
+#solid{pointer-events:auto;display:flex;align-items:center;gap:14px;height:50px;padding:0 16px 0 18px;border:1px solid var(--line2);border-radius:10px;background:var(--panel);font-size:16px;font-weight:600;text-shadow:none;transition:border-color .15s}
+#solid:hover{border-color:var(--a)}#solid i{position:relative;width:52px;height:28px;border-radius:14px;background:#39434c;transition:background .15s}#solid i::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .16s cubic-bezier(.3,1.3,.5,1)}
+#solid[aria-checked=true] i{background:#1d93ad}#solid[aria-checked=true] i::after{transform:translateX(24px)}#solidword{min-width:5.4em;text-align:left;color:var(--a)}#solid[aria-checked=false]{border-color:rgba(240,162,74,.7)}#solid[aria-checked=false] #solidword{color:var(--b)}
+#read{display:flex;gap:14px;align-items:baseline;font-size:13px;color:#c4d0d8;min-height:22px}#read b{font:600 16px/1 var(--num);color:#fff;font-variant-numeric:tabular-nums;margin-left:4px}#read .cmp{padding-left:14px;border-left:1px solid var(--line2)}
+#keys{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;margin:0;font-size:12px;color:#b3c0c9}
+kbd{display:inline-block;min-width:18px;padding:0 5px;margin-right:5px;border:1px solid var(--line2);border-radius:4px;background:rgba(10,14,19,.6);font:11px/17px var(--num);text-align:center;color:#dfe8ee;text-shadow:none}
+#panel{position:fixed;top:0;right:0;bottom:0;width:300px;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s;z-index:3}.closed #panel{transform:translateX(100%);visibility:hidden;transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s .22s}
+#tab{position:fixed;z-index:4;top:50%;right:300px;width:20px;height:56px;margin-top:-28px;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);transition:right .22s cubic-bezier(.2,.7,.2,1);color:var(--dim)}#tab:hover{color:#fff}#tab::before{content:"";display:block;width:7px;height:7px;margin:0 auto;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateX(-2px) rotate(45deg)}.closed #tab{right:0}.closed #tab::before{transform:translateX(2px) rotate(-135deg)}
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}.top a{color:var(--a);text-decoration:none;font-weight:600}.top a:hover{text-decoration:underline}
+.stat{font:12px/1 var(--num);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.stat b{font-size:15px;font-weight:600;color:var(--ink)}
+.body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:9px 14px 8px;scrollbar-width:thin;scrollbar-color:#3a4650 transparent}
+section{margin-bottom:9px}.in{display:grid;grid-template-columns:36px 1fr;align-items:center}.in h2{margin:0}h2{margin:0 0 5px;font-size:12px;font-weight:600;color:var(--dim);display:flex;justify-content:space-between}h2 span{font:11.5px/1.5 var(--num);font-weight:400}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 0;min-width:0;height:27px;padding:0 4px;border-radius:6px;background:rgba(170,200,220,.08);color:#cbd6dd;font-size:12.5px;white-space:nowrap;transition:background .12s}.seg button:hover{background:rgba(170,200,220,.18);color:#fff}.seg button.on{background:#1b7f97;color:#fff}
+#presets{display:grid;grid-template-columns:1fr 1fr}#presets button{height:26px;padding:0 6px 0 7px;text-align:left;overflow:hidden;text-overflow:ellipsis;font-size:12.5px}#presets i{font:600 12px/1 var(--num);color:var(--a);margin-right:6px}#presets .on i{color:#fff}
+#views button,#brushes button{flex:1 0 22%}
+.row{display:grid;grid-template-columns:62px 1fr 62px;align-items:center;gap:8px;height:20px;font-size:12.5px;color:#cbd6dd}.row output{font:12.5px/1 var(--num);text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:0;background:none;cursor:pointer;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--a) var(--p),rgba(170,200,220,.22) 0)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--a) var(--p),rgba(170,200,220,.22) 0)}input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:#fff}
+#brushrow,#cut .row{margin-top:5px}.chk{display:flex;align-items:center;gap:7px;height:24px;font-size:12.5px;color:#cbd6dd;cursor:pointer}.chk input{accent-color:#1d93ad;margin:0}
+.acts{flex:none;display:flex;gap:6px;padding:9px 14px;border-top:1px solid var(--line)}.acts button{flex:1;height:32px;border-radius:7px;background:rgba(170,200,220,.10);font-weight:600;font-size:12.5px}.acts button:hover{background:rgba(170,200,220,.22)}.acts #boom{background:#b2571a;color:#fff}.acts #boom:hover{background:#cf6a22}.acts button.on{background:#1b7f97}.acts kbd{margin:0 0 0 5px;background:none;border-color:rgba(255,255,255,.28)}
+#flatnote{display:none;margin:0 0 12px;padding:9px 11px;border:1px solid rgba(240,162,74,.5);border-radius:7px;color:#f6d3a6}.flat #flatnote{display:block}
+#boot{position:fixed;inset:0;z-index:9;display:grid;place-content:center;justify-items:center;gap:12px;background:var(--bg);transition:opacity .4s}#boot.gone{opacity:0;pointer-events:none}#boot p{margin:0;color:var(--dim);font-variant-numeric:tabular-nums}#boot div{width:220px;height:3px;border-radius:2px;background:rgba(170,200,220,.16);overflow:hidden}#boot i{display:block;height:100%;background:var(--a);transform-origin:left;transform:scaleX(0);transition:transform .15s}
+@media (max-width:760px){#stage,.closed #stage{right:0}.cap{padding:12px 14px 30px}.cap h1,.cap h1 b{font-size:18px}.cap p{font-size:12.5px}#keys{display:none}.foot{padding:30px 12px 16px}#solid{height:46px;font-size:15px;gap:10px}
+#panel{top:auto;left:0;width:auto;height:min(64vh,520px);border-left:0;border-top:1px solid var(--line2);border-radius:14px 14px 0 0}.closed #panel{transform:translateY(100%)}#tab{top:14px;right:12px;width:40px;height:40px;margin:0;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.closed #tab{right:12px}#tab::before,.closed #tab::before{width:16px;height:12px;border-width:1.5px 0;transform:none;box-shadow:inset 0 5px 0 -3.5px currentColor}.cap{padding-right:62px}body:not(.closed) .foot{visibility:hidden}}
+@media (max-height:640px){.cap p{max-width:60em}.foot{gap:6px;padding-top:24px}#solid{height:42px}}
+@media (prefers-reduced-motion:reduce){*{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas><canvas id="cpu"></canvas>
+<div id="stage">
+  <header class="cap"><h1><b id="no">1</b><span id="name"></span></h1><p><span id="see"></span> <span id="auto" hidden>自动演示中。按 WASD 或点画面接管，按 X 重新演示。</span></p></header>
+  <div class="foot">
+    <button id="solid" type="button" role="switch" aria-checked="true"><span>物理固体阻挡</span><i></i><span id="solidword"></span><kbd>V</kbd></button>
+    <div id="read" data-gl></div>
+    <p id="keys"></p>
+  </div>
+</div>
+<button id="tab" type="button" aria-controls="panel" aria-label="控制台"></button>
+<aside id="panel" aria-label="控制台">
+  <div class="top"><a href="../index.html">← 返回大厅</a><span class="stat" data-gl><b id="fps">60</b> FPS&ensp;<b id="ms">—</b> ms</span></div>
+  <div class="body">
+    <p id="flatnote"></p>
+    <section><h2>预设场景</h2><div class="seg" id="presets"></div></section>
+    <section data-gl class="in"><h2>层数</h2><div class="seg" id="layers"></div></section>
+    <section data-gl><div class="in"><h2>视图</h2><div class="seg" id="modes"></div></div>
+      <div id="cut"><div class="seg" id="views" style="margin-top:5px"></div><label class="row"><span>单看一层</span><input type="range" id="slice" min="0" max="20" step="1" value="0"><output id="sliceval"></output></label><label class="chk" id="arrowrow"><input type="checkbox" id="arrows" checked>显示流向箭头</label></div></section>
+    <section><h2>左键画笔</h2><div class="seg" id="brushes"></div><div id="brushrow"></div></section>
+    <section><h2>流体参数<span id="grid" data-gl></span></h2><div id="params"></div></section>
+    <section data-gl class="in" style="margin-bottom:0"><h2>画质</h2><div class="seg" id="quality"></div></section>
+  </div>
+  <div class="acts"><button id="boom" type="button">引爆<kbd>G</kbd></button><button id="reset" type="button">重置<kbd>X</kbd></button><button id="pause" type="button">暂停</button></div>
+</aside>
+<div id="boot"><p>正在准备…</p><div><i></i></div></div>
+<noscript><p style="position:fixed;inset:0;display:grid;place-content:center;z-index:10;background:#0b0e13">这个页面需要开启 JavaScript。</p></noscript>
+<script>
+'use strict';
+(() => {
+// ============================================================================
+// 一、求解器着色器（GLSL ES 3.00）
+// 坐标：纹理轴 (i, j, k) = 世界 (X, Z, Y)，k 是层号，0 层贴地。速度是交错网格：u 在 X 面、v 在 Z 面、w 在 Y 面。
+// 面开度 A：0 全堵、1 全通。压力方程的系数直接乘开度，所以封死的面上不会有任何流量，烟只能绕着走。
+// ============================================================================
+const VS_FULL = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const G_HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2D; precision highp sampler3D;
+layout(std140) uniform Params {
+  vec4 grid;   // nx, ny, 层数, 固体开关
+  vec4 cell;   // 格距 h, 层厚 dz, dt, 时间
+  vec4 wind;   // 风 X, 风 Z, 海绵层格数, 切变指数
+  vec4 tune1;  // 浮力, 涡量约束, 湍流, 阻力
+  vec4 tune2;  // 扩散, 消散, 冷却, 膨胀
+  vec4 sun;    // 指向太阳 (X, Z, Y)；w = 这一步来流风速的增量
+  vec4 phA;    // 染料甲浮力, 消散; 染料乙浮力, 消散
+  vec4 phB;    // 温度浮力, 白汽消散, 水雾消散, 点燃温度
+  vec4 rot; vec4 rot2;   // 旋翼 (X, Z, Y, 半径) (下洗, 旋转, 开关, 厚度)
+  vec4 tor; vec4 tor2;   // 龙卷 (X, Z, 核半径, 切向) (上升, 入流, 高度, 开关)
+  vec4 gnd;    // 含沙, 起沙风速, 起沙率, 地面摩擦
+  vec4 hero; vec4 hero2; // 角色 (X, Z, 底, 半径) (vx, vz, 顶, 夹带)
+};
+#define NV ivec3(grid.xyz)
+#define HH cell.x
+#define DZ cell.y
+#define DT cell.z
+#define TIME cell.w
+#define SOLID_ON (grid.w > 0.5)
+vec3 csz() { return vec3(HH, HH, DZ); }
+uniform int uK; uniform ivec4 uL;   // 当前层；图集 (nx, ny, nz, 列数)
+`;
+
+// 开度图集（每层一格，格子各多一行一列放末端的面）与压力图集
+const G_ATLAS = `
+uniform sampler2D tA;
+ivec2 atA(ivec3 c, ivec4 L) { return ivec2(c.x + (L.x + 1) * (c.z % L.w), c.y + (L.y + 1) * (c.z / L.w)); }
+ivec2 atP(ivec3 c, ivec4 L) { return ivec2(c.x + L.x * (c.z % L.w), c.y + L.y * (c.z / L.w)); }
+vec4 Af(ivec3 c) { return texelFetch(tA, atA(c, uL), 0); }
+`;
+
+const G_AMBIENT = `
+vec3 ambient(float y) { return vec3(wind.xy * pow(clamp(y / 8.0, 0.15, 2.0), wind.w), 0.0); }
+`;
+
+// q 为速度格坐标，返回 m/s；三个分量各自错半格
+const G_VELAT = `
+vec3 velAt(sampler3D t, vec3 q) {
+  vec3 n = vec3(textureSize(t, 0)), nv = vec3(NV), hi = nv - 0.5;
+  vec3 a = vec3(clamp(q.x, 0.0, nv.x), clamp(q.yz, vec2(0.5), hi.yz));
+  vec3 b = vec3(clamp(q.x, 0.5, hi.x), clamp(q.y, 0.0, nv.y), clamp(q.z, 0.5, hi.z));
+  vec3 c = vec3(clamp(q.xy, vec2(0.5), hi.xy), clamp(q.z, 0.0, nv.z));
+  return vec3(textureLod(t, (a + vec3(0.5, 0.0, 0.0)) / n, 0.0).r, textureLod(t, (b + vec3(0.0, 0.5, 0.0)) / n, 0.0).g, textureLod(t, (c + vec3(0.0, 0.0, 0.5)) / n, 0.0).b);
+}
+`;
+
+// 水平 Catmull-Rom、竖直线性，再按邻域极值截断防过冲。CHEAP 档退回硬件线性
+const G_CUBIC = `
+vec4 cub3(sampler3D t, vec3 q) {
+  vec3 n = vec3(textureSize(t, 0)); float z = clamp(q.z, 0.5, n.z - 0.5) / n.z;
+#ifdef CHEAP
+  return textureLod(t, vec3(q.xy / n.xy, z), 0.0);
+#else
+  vec2 i = floor(q.xy - 0.5) + 0.5, f = q.xy - i;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+  vec2 w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+  vec2 w = w1 + w2, o = w2 / w, a = (i - 1.0) / n.xy, b = (i + o) / n.xy, c = (i + 2.0) / n.xy;
+  vec4 m = textureLod(t, vec3(b.x, b.y, z), 0.0);
+  vec4 r = m * w.x * w.y + textureLod(t, vec3(a.x, b.y, z), 0.0) * w0.x * w.y + textureLod(t, vec3(c.x, b.y, z), 0.0) * w3.x * w.y
+         + textureLod(t, vec3(b.x, a.y, z), 0.0) * w.x * w0.y + textureLod(t, vec3(b.x, c.y, z), 0.0) * w.x * w3.y;
+  r /= w.x * w.y + (w0.x + w3.x) * w.y + w.x * (w0.y + w3.y);
+  vec4 p = textureLod(t, vec3(i / n.xy, z), 0.0), q1 = textureLod(t, vec3((i + vec2(1.0, 0.0)) / n.xy, z), 0.0);
+  vec4 q2 = textureLod(t, vec3((i + vec2(0.0, 1.0)) / n.xy, z), 0.0), q3 = textureLod(t, vec3((i + 1.0) / n.xy, z), 0.0);
+  return clamp(r, min(min(p, q1), min(q2, q3)), max(max(p, q1), max(q2, q3)));
+#endif
+}
+`;
+
+// 二阶回溯；沿途撞到固体就停在撞击点之前
+const G_BACK = `
+float openAt(vec3 q) { return Af(clamp(ivec3(floor(q)), ivec3(0), NV - 1)).a; }
+vec3 back(vec3 q, vec3 extra) {
+  vec3 k = DT / csz(), v = velAt(tV, q); v = velAt(tV, q - 0.5 * k * v) + extra; vec3 d = -k * v;
+  if (openAt(q + d) < 0.05) { d *= 0.5; if (openAt(q + d) < 0.05) d = vec3(0.0); }
+  return q + d;
+}
+`;
+
+// 发射器：a = 中心(X,Z,Y)+水平半径；b = 竖直半径,T,F,K；c = D,W,V,A；d = B,u,v,w；e = 拉力,径向速度,膨胀,颗粒
+const G_SRC = `
+struct Src { vec4 a, b, c, d, e; };
+layout(std140) uniform Sources { vec4 sinfo; Src src[MAX_SRC]; };
+float fall(vec4 a, float ry, vec3 p) { vec3 q = (p - a.xyz) / vec3(a.ww, ry); return clamp(1.0 - dot(q, q), 0.0, 1.0); }
+`;
+
+// 角色占住的部分与它的速度：身体推开前方的气、把身后的气带走
+const G_BODY = `
+float bodyAt(vec3 p) { if (hero.w <= 0.0 || !SOLID_ON || p.z > hero2.z + 0.5 * DZ) return 0.0; return clamp((hero.w + 0.5 * HH - length(p.xy - hero.xy)) / HH, 0.0, 1.0); }
+`;
+
+// ---------- 固体 ----------
+const G_SOLIDS = `
+struct Sol { vec4 a, b, c; };   // a = 中心(X,Z,Y),类型(0 盒 1 圆柱 2 椭球)；b = 半尺寸(X,Z,Y),实度；c = cos,sin,-,-
+layout(std140) uniform Solids { vec4 solInfo; Sol sol[MAX_SOL]; };
+bool inside(int i, vec3 p) {
+  vec3 d = p - sol[i].a.xyz, h = sol[i].b.xyz; float t = sol[i].a.w;
+  if (t < 0.5) { d.xy = vec2(sol[i].c.x * d.x + sol[i].c.y * d.y, -sol[i].c.y * d.x + sol[i].c.x * d.y); return all(lessThanEqual(abs(d), h + 1e-4)); }
+  if (t < 1.5) return dot(d.xy, d.xy) <= h.x * h.x + 1e-4 && abs(d.z) <= h.z + 1e-4;
+  d /= h; return dot(d, d) <= 1.0;
+}
+`;
+
+// 逐格数有多少取样点落在障碍里，得到三个面与格子本身的开度
+const FS_SOLID = G_HEAD + G_SOLIDS + `
+out vec4 o;
+void main() {
+  ivec3 g = ivec3(ivec2(gl_FragCoord.xy), uK); vec3 b = vec3(g) * csz(); vec4 A = vec4(1.0);
+  for (int i = 0; i < int(solInfo.x); i++) {
+    vec3 r = abs(b + 0.5 * csz() - sol[i].a.xyz) - sol[i].b.xyz - csz();
+    if (sol[i].a.w < 0.5) { float m = max(sol[i].b.x, sol[i].b.y) * 1.42; r.xy = abs(b.xy + 0.5 * HH - sol[i].a.xy) - m - HH; }
+    if (any(greaterThan(r, vec3(0.0)))) continue;
+    vec4 c = vec4(0.0);
+    for (int k = 0; k < 6; k++) for (int m = 0; m < 4; m++) {
+      float z = (float(k) + 0.5) / 6.0 * DZ, t = (float(m) + 0.5) * 0.25 * HH; vec2 q = (vec2(m & 1, m >> 1) * 0.5 + 0.25) * HH;
+      c.r += float(inside(i, b + vec3(0.0, t, z))); c.g += float(inside(i, b + vec3(t, 0.0, z))); c.a += float(inside(i, b + vec3(q, z)));
+      if (k == 0) c.b += 6.0 * float(inside(i, b + vec3(q, 0.0)));
+    }
+    A = min(A, 1.0 - c / 24.0 * sol[i].b.w);
+  }
+  if (g.z == 0) A.b = 0.0;
+  o = vec4(A.r < 0.06 ? 0.0 : A.r, A.g < 0.06 ? 0.0 : A.g, A.b < 0.06 ? 0.0 : A.b, A.a);
+}`;
+
+// 静态开度 × 角色，写进图集。实心格六个面全部封死；地面永远封死
+const FS_COMP = G_HEAD + `
+uniform sampler3D tS; out vec4 o;
+float cellOpen(ivec3 c) { return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, NV)) ? 1.0 : texelFetch(tS, c, 0).a; }
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / (uL.xy + 1); ivec3 g = ivec3(f - t * (uL.xy + 1), t.y * uL.w + t.x); o = vec4(1.0);
+  if (g.z > uL.z) return;
+  if (SOLID_ON) {
+    o = texelFetch(tS, g, 0); float s = cellOpen(g);
+    if (min(s, cellOpen(g - ivec3(1, 0, 0))) < 0.05) o.r = 0.0;
+    if (min(s, cellOpen(g - ivec3(0, 1, 0))) < 0.05) o.g = 0.0;
+    if (min(s, cellOpen(g - ivec3(0, 0, 1))) < 0.05) o.b = 0.0;
+    if (hero.w > 0.0) {
+      vec3 b = vec3(g) * csz();
+      if (all(lessThan(abs(b.xy + 0.5 * HH - hero.xy), vec2(hero.w + HH)))) {
+        float vf = clamp((min(hero2.z, b.z + DZ) - max(hero.z, b.z)) / DZ, 0.0, 1.0), r2 = hero.w * hero.w, at = step(b.z, hero2.z); vec4 c = vec4(0.0);
+        for (int m = 0; m < 4; m++) {
+          vec2 q = b.xy - hero.xy + (vec2(m & 1, m >> 1) * 0.5 + 0.25) * HH; float t1 = (float(m) + 0.5) * 0.25 * HH;
+          vec2 x = b.xy - hero.xy + vec2(0.0, t1), y = b.xy - hero.xy + vec2(t1, 0.0); float iq = step(dot(q, q), r2);
+          c += vec4(step(dot(x, x), r2), step(dot(y, y), r2), iq, iq) * 0.25;
+        }
+        o = min(o, 1.0 - c * vec4(vf, vf, at, vf));
+      }
+    }
+  }
+  if (g.z == 0) o.b = 0.0;
+}`;
+
+// 粗一级的开度：对应细面的平均
+const FS_COARSE = G_HEAD + G_ATLAS + `
+uniform ivec4 uC; uniform int uFz; out vec4 o;   // uL 细级，uC 粗级，uFz 竖直合并几层
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / (uC.xy + 1); ivec3 g = ivec3(f - t * (uC.xy + 1), t.y * uC.w + t.x); o = vec4(1.0); if (g.z > uC.z) return;
+  ivec3 b = ivec3(g.xy * 2, g.z * uFz); bool ix = g.x < uC.x, iy = g.y < uC.y, iz = g.z < uC.z; vec2 s = vec2(0.0);
+  if (iz) { for (int k = 0; k < uFz; k++) { if (iy) s.x += Af(b + ivec3(0, 0, k)).r + Af(b + ivec3(0, 1, k)).r; if (ix) s.y += Af(b + ivec3(0, 0, k)).g + Af(b + ivec3(1, 0, k)).g; } s /= float(2 * uFz); if (iy) o.r = s.x; if (ix) o.g = s.y; }
+  if (ix && iy) o.b = 0.25 * (Af(b).b + Af(b + ivec3(1, 0, 0)).b + Af(b + ivec3(0, 1, 0)).b + Af(b + ivec3(1, 1, 0)).b);
+  if (g.z == 0) o.b = 0.0;
+}`;
+
+// ---------- 速度：平流、浮力、涡量约束、湍流、旋翼、龙卷、发射器、阻力、海绵层 ----------
+const FS_VEL = G_HEAD + G_ATLAS + `
+uniform sampler3D tV, t0, t1, tC, tN; out vec4 o;
+` + G_AMBIENT + G_VELAT + G_CUBIC + G_BACK + G_SRC + G_BODY + `
+vec3 psi(vec3 p) { return textureLod(tN, p / vec3(9.0, 9.0, 7.0) + vec3(0.0, TIME * 0.03, -TIME * 0.05), 0.0).rgb - 0.5; }
+vec3 curlN(vec3 p) {
+  const float e = 0.35;
+  vec3 a = psi(p + vec3(e, 0.0, 0.0)) - psi(p - vec3(e, 0.0, 0.0)), b = psi(p + vec3(0.0, e, 0.0)) - psi(p - vec3(0.0, e, 0.0)), c = psi(p + vec3(0.0, 0.0, e)) - psi(p - vec3(0.0, 0.0, e));
+  return vec3(b.z - c.y, c.x - a.z, a.y - b.x) / (2.0 * e);
+}
+vec3 F;   // 格心处算一次的体力，三个面共用
+float face(vec3 q, int c, float A) {
+  vec3 p = q * csz(), nv = vec3(NV), ax = vec3(c == 0, c == 1, c == 2); float body = bodyAt(p), us = c == 0 ? hero2.x : c == 1 ? hero2.y : 0.0;
+  if (A <= 0.0) return body > 0.0 ? us : 0.0;
+  vec3 r = back(q, vec3(0.0)), am = ambient(p.z);
+  bool outd = any(lessThan(r.xy, vec2(0.0))) || any(greaterThan(r, nv));   // 从域外流进来的是环境风
+  vec3 tx = clamp(r, 0.5 - ax * 0.5, nv - 0.5 + ax * 0.5) + ax * 0.5; float v = dot(outd ? am : cub3(tV, tx).xyz, ax) + dot(F, ax); if (c == 0 && !outd) v += sun.w * pow(clamp(p.z / 8.0, 0.15, 2.0), wind.w);   // 改风速时整个流场一起加速，不用等风从上游吹过来
+  if (rot2.z > 0.5) {
+    vec2 d = p.xy - rot.xy; float rr = length(d) / rot.w, th = max(rot2.w, DZ), k = (1.0 - smoothstep(0.9, 1.05, rr)) * max(0.0, 1.0 - abs(p.z - rot.z) / th);
+    vec3 tg = vec3(vec2(-d.y, d.x) / max(length(d), 0.1) * rot2.x * rot2.y, -rot2.x * mix(0.55, 1.15, smoothstep(0.1, 0.8, rr))); v = mix(v, dot(tg, ax), (1.0 - exp(-DT * 12.0)) * k);
+  }
+  if (tor2.w > 0.0) {
+    vec2 d = p.xy - tor.xy; float rr = length(d) + 1e-3, Rc = tor.z * (1.0 + 0.55 * p.z / tor2.z);
+    float vt = tor.w * 1.4 * (Rc / rr) * (1.0 - exp(-rr * rr / (Rc * Rc))), vr = -tor2.y * exp(-p.z * p.z / 12.25) * min(rr / Rc, 1.5) * exp(-rr * rr / 36.0);
+    vec3 tg = vec3(vec2(-d.y, d.x) / rr * vt + d / rr * vr, tor2.x * exp(-rr * rr / (0.81 * Rc * Rc)) * min(p.z * 0.5, 1.0)); v = mix(v, dot(tg, ax), tor2.w * (1.0 - exp(-DT * 5.0 * exp(-pow(rr / 5.0, 4.0)))));
+  }
+  for (int i = 0; i < int(sinfo.x); i++) {
+    if (src[i].e.x <= 0.0) continue; float f = fall(src[i].a, src[i].b.x, p); if (f <= 0.0) continue;
+    vec3 rv = p - src[i].a.xyz, tg = src[i].d.yzw + rv / max(length(rv), 0.3) * src[i].e.y; v = mix(v, dot(tg, ax), 1.0 - exp(-DT * src[i].e.x * sqrt(f)));
+  }
+  v *= exp(-DT * tune1.w * (0.05 + (uK == 0 && c < 2 ? gnd.w : 0.0)));
+  if (body > 0.0) v += (us - v) * (1.0 - exp(-DT * 40.0 * body)); else v *= exp(-DT * 6.0 * (1.0 - A));
+  float ed = min(min(q.x, nv.x - q.x), min(q.y, nv.y - q.y)), sp = clamp(1.0 - ed / wind.z, 0.0, 1.0); v = mix(v, dot(am, ax), sp * (1.0 - exp(-DT * 8.0)));
+  return v >= -45.0 && v <= 45.0 ? v : clamp(v, -45.0, 45.0) == clamp(v, -45.0, 45.0) ? clamp(v, -45.0, 45.0) : 0.0;
+}
+void main() {
+  ivec3 g = ivec3(ivec2(gl_FragCoord.xy), uK); vec3 q = vec3(g), nv = vec3(NV); vec4 A = Af(g); o = vec4(0.0);
+  vec3 qc = min(q + 0.5, nv - 0.5), uv = qc / vec3(textureSize(tC, 0)), qw = q + vec3(0.5, 0.5, 0.0);
+  vec4 a = textureLod(t0, qw / nv, 0.0), b = textureLod(t1, qw / nv, 0.0); float dens = a.b + a.a + b.r + b.g + b.b + b.a, hot = clamp(a.r, 0.0, 3.0);
+  F = vec3(0.0, 0.0, DT * tune1.x * (phB.x * clamp(a.r, -1.0, 4.0) - 1.1 * a.a - 5.5 * b.r + phA.x * b.b + phA.z * b.a));
+  // 涡量约束 f = ε·h·(N×ω)：补回数值耗散吃掉的小漩涡
+  vec3 ic = 1.0 / vec3(textureSize(tC, 0)); vec4 om = textureLod(tC, uv, 0.0);
+  vec3 gr = vec3(textureLod(tC, uv + vec3(ic.x, 0.0, 0.0), 0.0).a - textureLod(tC, uv - vec3(ic.x, 0.0, 0.0), 0.0).a,
+                 textureLod(tC, uv + vec3(0.0, ic.y, 0.0), 0.0).a - textureLod(tC, uv - vec3(0.0, ic.y, 0.0), 0.0).a,
+                 textureLod(tC, uv + vec3(0.0, 0.0, ic.z), 0.0).a - textureLod(tC, uv - vec3(0.0, 0.0, ic.z), 0.0).a) / (2.0 * csz());
+  gr /= length(gr) + 0.05; F += DT * tune1.y * HH * (0.3 + 2.3 * clamp(dens * 1.6 + hot, 0.0, 1.0)) * cross(gr, om.rgb);   // 清气里只留一点，免得匀速来流自己长出乱流
+  float turb = tune1.z * (14.0 * clamp(dens, 0.0, 1.0) + 26.0 * min(hot, 1.5)); if (turb > 1e-3) F += DT * turb * curlN(qc * csz());
+  if (g.y < NV.y && g.z < NV.z) o.x = face(q + vec3(0.0, 0.5, 0.5), 0, A.r);
+  if (g.x < NV.x && g.z < NV.z) o.y = face(q + vec3(0.5, 0.0, 0.5), 1, A.g);
+  if (g.x < NV.x && g.y < NV.y && g.z > 0) o.z = face(qw, 2, A.b);
+  if (g.y == NV.y) o.x = ambient(q.z * DZ).x; if (g.x == NV.x) o.y = ambient(q.z * DZ).y;
+}`;
+
+// ---------- 压力 ----------
+const FS_DIV = G_HEAD + G_ATLAS + `
+uniform sampler3D tV, t0; out vec4 o;
+` + G_SRC + G_BODY + `
+float fl(ivec3 g, int c) {
+  vec3 e = vec3(c == 0, c == 1, c == 2); float A = dot(Af(g).xyz, e), v = dot(texelFetch(tV, g, 0).xyz, e); if (A >= 1.0) return v;
+  float us = bodyAt((vec3(g) + 0.5 * (1.0 - e)) * csz()) > 0.0 ? dot(vec3(hero2.xy, 0.0), e) : 0.0; return A * v + (1.0 - A) * us;
+}
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / uL.xy; ivec3 g = ivec3(f - t * uL.xy, t.y * uL.w + t.x); o = vec4(0.0); if (g.z >= uL.z || Af(g).a < 0.05) return;
+  float d = (fl(g + ivec3(1, 0, 0), 0) - fl(g, 0) + fl(g + ivec3(0, 1, 0), 1) - fl(g, 1)) / HH + (fl(g + ivec3(0, 0, 1), 2) - fl(g, 2)) / DZ;
+  vec3 q = vec3(g) + 0.5, p = q * csz(); vec4 s = textureLod(t0, q / vec3(NV), 0.0); float e = tune2.w * 1.2 * min(s.g, 1.5) * smoothstep(phB.w, phB.w + 0.18, s.r);
+  for (int i = 0; i < int(sinfo.x); i++) if (src[i].e.z != 0.0) e += src[i].e.z * fall(src[i].a, src[i].b.x, p);
+  o = vec4(d - e);
+}`;
+
+const G_STENCIL = G_HEAD + G_ATLAS + `
+uniform sampler2D tP, tF; uniform vec4 uX;   // cx, iz, 松弛, 颜色
+float P(ivec3 c) { return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, uL.xyz)) ? 0.0 : texelFetch(tP, atP(c, uL), 0).r; }
+const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
+// 返回 (Σ 系数×邻居压力, Σ 系数)
+vec2 sten(ivec3 g) {
+  vec4 a = Af(g); float E = Af(g + X).r, N = Af(g + Y).g, U = Af(g + Z).b;
+  return vec2(uX.x * (a.r * P(g - X) + E * P(g + X) + a.g * P(g - Y) + N * P(g + Y)) + uX.y * (a.b * P(g - Z) + U * P(g + Z)), uX.x * (a.r + E + a.g + N) + uX.y * (a.b + U));
+}
+`;
+// 红黑松弛
+const FS_RB = G_STENCIL + `
+out vec4 o;
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / uL.xy; ivec3 g = ivec3(f - t * uL.xy, t.y * uL.w + t.x); o = vec4(0.0); if (g.z >= uL.z) return;
+  float p = texelFetch(tP, f, 0).r; if (((g.x + g.y + g.z) & 1) != int(uX.w)) { o = vec4(p); return; }
+  vec2 s = sten(g); if (s.y < 1e-6 * uX.x) return; o = vec4(mix(p, (s.x - texelFetch(tF, f, 0).r) / s.y, uX.z));
+}`;
+// 残差取平均，送到粗一级当右端项
+const FS_RESTR = G_STENCIL + `
+uniform ivec4 uC; uniform int uFz; out vec4 o;
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / uC.xy; ivec3 g = ivec3(f - t * uC.xy, t.y * uC.w + t.x); o = vec4(0.0); if (g.z >= uC.z) return; float r = 0.0;
+  for (int k = 0; k < uFz; k++) for (int m = 0; m < 4; m++) { ivec3 c = ivec3(g.xy * 2 + ivec2(m & 1, m >> 1), g.z * uFz + k); vec2 s = sten(c); if (s.y > 1e-6 * uX.x) r += texelFetch(tF, atP(c, uL), 0).r - (s.x - s.y * P(c)); }
+  o = vec4(r / float(4 * uFz));
+}`;
+// 粗级修正量加回细级。用常量插值：双线性会把压力漏过墙
+const FS_PROLO = G_STENCIL + `
+uniform sampler2D tQ; uniform ivec4 uC; uniform int uFz; out vec4 o;
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy), t = f / uL.xy; ivec3 g = ivec3(f - t * uL.xy, t.y * uL.w + t.x); o = vec4(0.0); if (g.z >= uL.z) return;
+  vec4 a = Af(g); float s = a.r + Af(g + X).r + a.g + Af(g + Y).g + a.b + Af(g + Z).b; if (s < 1e-5) return;
+  o = vec4(texelFetch(tP, f, 0).r + texelFetch(tQ, atP(ivec3(g.xy / 2, g.z / uFz), uC), 0).r);
+}`;
+
+// 减压力梯度；封闭面直接取固体速度。旋度顺手算好给下一步的涡量约束
+const FS_PROJ = G_HEAD + G_ATLAS + `
+uniform sampler3D tV; uniform sampler2D tP; layout(location = 0) out vec4 o; layout(location = 1) out vec4 oc;
+` + G_BODY + `
+float pr(ivec3 q) { return any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, NV)) ? 0.0 : texelFetch(tP, atP(q, uL), 0).r; }
+vec3 cen(ivec3 q) { q = clamp(q, ivec3(0), NV - 1); vec3 a = texelFetch(tV, q, 0).rgb; return 0.5 * (a + vec3(texelFetch(tV, q + ivec3(1, 0, 0), 0).r, texelFetch(tV, q + ivec3(0, 1, 0), 0).g, texelFetch(tV, q + ivec3(0, 0, 1), 0).b)); }
+void main() {
+  ivec3 g = ivec3(ivec2(gl_FragCoord.xy), uK); vec4 A = Af(g); vec3 v = texelFetch(tV, g, 0).rgb; float p = pr(g);
+  vec3 gd = vec3(p - pr(g - ivec3(1, 0, 0)), p - pr(g - ivec3(0, 1, 0)), p - pr(g - ivec3(0, 0, 1))) / csz(), b = vec3(g) * csz();
+  vec3 us = vec3(bodyAt(b + vec3(0.0, 0.5, 0.5) * csz()) > 0.0 ? hero2.x : 0.0, bodyAt(b + vec3(0.5, 0.0, 0.5) * csz()) > 0.0 ? hero2.y : 0.0, 0.0);
+  v -= gd; o = vec4(A.r > 0.0 ? v.x : us.x, A.g > 0.0 ? v.y : us.y, A.b > 0.0 ? v.z : 0.0, 0.0); if (g.z == 0) o.z = 0.0; oc = vec4(0.0);
+  if (all(lessThan(g, NV))) {
+    vec3 dx = (cen(g + ivec3(1, 0, 0)) - cen(g - ivec3(1, 0, 0))) / (2.0 * HH), dy = (cen(g + ivec3(0, 1, 0)) - cen(g - ivec3(0, 1, 0))) / (2.0 * HH), dz = (cen(g + ivec3(0, 0, 1)) - cen(g - ivec3(0, 0, 1))) / (2.0 * DZ);
+    vec3 w = vec3(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x); oc = vec4(w, length(w));
+  }
+}`;
+
+// ---------- 状态：八通道平流、燃烧、灭火、起沙、注入。S0 = 温度 燃料 烟 沙；S1 = 水雾 白汽 染料甲 染料乙 ----------
+const FS_STATE = G_HEAD + G_ATLAS + `
+uniform sampler3D tV, t0, t1, tN; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+` + G_VELAT + G_CUBIC + G_BACK + G_SRC + `
+vec4 ring(sampler3D t, vec3 u, vec2 e) { return 0.25 * (textureLod(t, u + vec3(e.x, 0.0, 0.0), 0.0) + textureLod(t, u - vec3(e.x, 0.0, 0.0), 0.0) + textureLod(t, u + vec3(0.0, e.y, 0.0), 0.0) + textureLod(t, u - vec3(0.0, e.y, 0.0), 0.0)); }
+void main() {
+  ivec3 ns = textureSize(t0, 0); vec3 q = vec3(gl_FragCoord.xy / vec2(ns.xy) * vec2(NV.xy), float(uK) + 0.5), p = q * csz(); ivec3 c = ivec3(floor(q)); vec4 a = vec4(0.0), b = vec4(0.0); o0 = a; o1 = b;
+  if (Af(c).a < 0.05) return;
+  vec3 n3 = textureLod(tN, p / vec3(4.7, 4.7, 3.9) + vec3(TIME * 0.05, 0.0, -TIME * 0.09), 0.0).rgb - 0.5, r = back(q, tune1.z * n3 * 1.1);
+  if (all(greaterThan(r.xy, vec2(0.0))) && all(lessThan(r.xy, vec2(NV.xy)))) {
+    vec3 t = vec3(r.xy / vec2(NV.xy) * vec2(ns.xy), r.z), u = t / vec3(ns); a = cub3(t0, t); b = cub3(t1, t);
+    float kd = 1.0 - exp(-DT * 1.6 * tune2.x); if (kd > 0.0) { u.z = clamp(u.z, 0.5 / float(ns.z), 1.0 - 0.5 / float(ns.z)); vec2 e = 1.2 / vec2(ns.xy); a = mix(a, ring(t0, u, e), kd); b = mix(b, ring(t1, u, e), kd); }
+    float inz = clamp(float(ns.z) + 0.5 - r.z, 0.0, 1.0); a *= inz; b *= inz;
+  }
+  float n = clamp(n3.x * 1.6 + n3.y * 0.8 + 0.5, 0.0, 1.0);
+  // 燃烧：够热且不湿才着
+  float wet = smoothstep(0.05, 0.35, b.r), bu = min(a.g, 3.6 * a.g * smoothstep(phB.w, phB.w + 0.18, a.r) * (1.0 - wet) * DT); a.g -= bu; a.r += 1.25 * bu; a.b += 0.55 * bu;
+  // 灭火：水吸热成汽
+  float ev = min(b.r, 2.4 * b.r * smoothstep(0.25, 0.8, a.r) * DT); b.r -= ev; b.g += 1.1 * ev; a.r = max(a.r - 1.9 * ev, min(a.r, 0.0)); a.g *= 1.0 - 0.9 * wet * min(1.0, 6.0 * DT);
+  // 冷却：热气按温度立方辐射，冷气缓慢回温
+  float kc = DT * tune2.z; if (a.r > 0.0) { float T = a.r * exp(-kc * (0.30 + 2.2 * n * n * n)); a.r = T / pow(1.0 + 1.05 * kc * T * T * T, 1.0 / 3.0); } else a.r *= exp(-0.08 * kc);
+  float kf = DT * tune2.y; a.g *= exp(-0.5 * kf); a.b *= exp(-0.22 * kf); a.a *= exp(-0.35 * kf); b.r *= exp(-phB.z * kf); b.g *= exp(-phB.y * kf); b.b *= exp(-phA.y * kf); b.a *= exp(-phA.w * kf);
+  // 起沙：贴地风速超过阈值就把沙卷起来
+  if (uK == 0 && gnd.x > 0.0) { float s = length(velAt(tV, q).xy); a.a += DT * gnd.x * gnd.z * max(0.0, s - gnd.y) * (0.4 + 1.2 * n) * exp(-a.a * 0.9); }
+  // 角色夹带清气：沿运动反方向拖出一条被搅开的通道
+  if (SOLID_ON && hero.w > 0.0) {
+    float sp = length(hero2.xy);
+    if (sp > 0.5 && p.z < hero2.z + DZ) { vec2 rv = p.xy - hero.xy, dir = hero2.xy / sp; float al = clamp(-dot(rv, dir), 0.0, sp * 0.23), rr = length(rv + dir * al) / (2.0 * hero.w), m = exp(-DT * hero2.w * clamp(1.0 - rr * rr, 0.0, 1.0) * min(sp / 7.0, 2.0)); a.ba *= m; b *= m; }
+  }
+  for (int i = 0; i < int(sinfo.x); i++) {
+    float f = fall(src[i].a, src[i].b.x, p); if (f <= 0.0) continue; vec4 sb = src[i].b, sc = src[i].c, se = src[i].e;
+    if (se.z > 0.0) { float thin = exp(-DT * se.z * f); a.gba *= thin; b *= thin; }   // 爆轰把气体撑开，浓度跟着变稀，总量不变
+    float w = smoothstep(0.0, 0.55, f) * mix(1.0, smoothstep(0.2, 0.75, n), se.w);
+    a.r = sb.y >= 0.0 ? max(a.r, sb.y * w) : min(a.r, sb.y * w); a.gba = max(a.gba, vec3(sb.zw, sc.x) * w); b = max(b, vec4(sc.yzw, src[i].d.x) * w);
+  }
+  a = clamp(a, vec4(-1.0, 0.0, 0.0, 0.0), vec4(5.0)); b = clamp(b, vec4(0.0), vec4(5.0)); if (any(isnan(a)) || any(isnan(b))) { a = vec4(0.0); b = vec4(0.0); }
+  o0 = a; o1 = b;
+}`;
+
+// ---------- 初值、搬运、探针 ----------
+const FS_CLEARV = G_HEAD + G_AMBIENT + `
+layout(location = 0) out vec4 o; layout(location = 1) out vec4 oc;
+void main() { o = vec4(uK < NV.z ? ambient((float(uK) + 0.5) * DZ) : vec3(0.0), 0.0); oc = vec4(0.0); }`;
+// 开场就填好的几团气
+const FS_FILL = G_HEAD + `
+uniform sampler3D tN, tS; uniform vec4 uBox[12]; uniform int uNb; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;   // 每团 4 个 vec4：最小角+颗粒、最大角、S0、S1
+void main() {
+  o0 = o1 = vec4(0.0); vec3 ns = vec3(grid.xy * 2.0, grid.z); vec2 g = gl_FragCoord.xy / ns.xy * grid.xy; vec3 p = vec3(g * HH, float(uK) * DZ);
+  if (texelFetch(tS, ivec3(ivec2(g), uK), 0).a < 0.05) return; float n = textureLod(tN, p / vec3(7.0, 7.0, 7.0), 0.0).r - 0.5;
+  for (int i = 0; i < uNb; i++) {
+    vec4 lo = uBox[i * 4], hi = uBox[i * 4 + 1]; vec2 e = smoothstep(vec2(0.0), vec2(0.6), min(p.xy - lo.xy, hi.xy - p.xy)); float w = e.x * e.y * clamp((min(hi.z, p.z + DZ) - max(lo.z, p.z)) / DZ, 0.0, 1.0) * max(0.0, 1.0 + lo.w * 2.0 * n);
+    vec4 a = uBox[i * 4 + 2] * w, b = uBox[i * 4 + 3] * w; o0 = vec4(abs(a.r) > abs(o0.r) ? a.r : o0.r, max(o0.gba, a.gba)); o1 = max(o1, b);
+  }
+}`;
+const FS_MOVE = G_HEAD + `
+uniform sampler3D t0, t1; uniform vec3 uN; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+void main() { vec3 u = vec3(gl_FragCoord.xy, float(uK) + 0.5) / uN; o0 = textureLod(t0, u, 0.0); o1 = textureLod(t1, u, 0.0); }`;
+const FS_MOVEV = G_HEAD + `
+uniform sampler3D tV; uniform vec3 uN; layout(location = 0) out vec4 o; layout(location = 1) out vec4 oc;
+void main() {
+  vec3 t = vec3(textureSize(tV, 0)), old = t - 1.0, k = old / (uN - 1.0), hi = old - 0.5, q = vec3(floor(gl_FragCoord.xy), float(uK)), a = (q + vec3(0.0, 0.5, 0.5)) * k, b = (q + vec3(0.5, 0.0, 0.5)) * k, c = (q + vec3(0.5, 0.5, 0.0)) * k; oc = vec4(0.0); o = vec4(0.0);
+  o.x = textureLod(tV, vec3(a.x + 0.5, clamp(a.yz, vec2(0.5), hi.yz)) / t, 0.0).r; o.y = textureLod(tV, vec3(clamp(b.x, 0.5, hi.x), b.y + 0.5, clamp(b.z, 0.5, hi.z)) / t, 0.0).g; o.z = uK == 0 ? 0.0 : textureLod(tV, vec3(clamp(c.xy, vec2(0.5), hi.xy), c.z + 0.5) / t, 0.0).b;
+}`;
+// 探针：中心加 7 个偏移点，丢掉埋在固体里的点再平均，温度取最大。三行分别是 (u,v,w,T) (K,D,W,V) (A,B,有效比例,-)
+const FS_PROBE = G_HEAD + G_ATLAS + `
+uniform sampler3D tV, t0, t1; uniform vec4 uPt[MAX_PROBE]; out vec4 o;
+` + G_VELAT + `
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy); vec4 q = uPt[f.x], s0 = vec4(0.0), s1 = vec4(0.0); vec3 v = vec3(0.0); float T = -1.0, n = 0.0;
+  if (q.w > 0.0) for (int m = 0; m < 8; m++) {
+    vec3 c = (q.xyz + (m == 0 ? vec3(0.0) : vec3((m & 1) * 2 - 1, ((m >> 1) & 1) * 2 - 1, (m >> 2) * 2 - 1) * q.w * 0.57735)) / csz();
+    if (any(lessThan(c, vec3(0.0))) || any(greaterThanEqual(c, vec3(NV))) || Af(ivec3(c)).a < 0.15) continue;
+    vec3 u = c / vec3(NV); vec4 a = textureLod(t0, u, 0.0); v += velAt(tV, c); s0 += a; s1 += textureLod(t1, u, 0.0); T = max(T, a.r); n += 1.0;
+  }
+  float k = 1.0 / max(n, 1.0); o = f.y == 0 ? vec4(v * k, n > 0.0 ? T : 0.0) : f.y == 1 ? vec4(s0.b, s0.a, s1.r, s1.g) * k : vec4(s1.ba * k, n / 8.0, 0.0);
+}`;
+// 可平铺三维梯度噪声，四个通道基频互不相同
+const FS_NOISE = `#version 300 es
+precision highp float; precision highp int; uniform int uK; out vec4 o; const float SZ = 64.0;
+uint h3(ivec3 p, int s) { uint h = uint(p.x) * 374761393u + uint(p.y) * 668265263u + uint(p.z) * 1440662683u + uint(s) * 974634777u; h = (h ^ (h >> 13)) * 1274126177u; h = (h ^ (h >> 15)) * 2246822519u; return h ^ (h >> 16); }
+vec3 gd(ivec3 p, int s) { uint h = h3(p, s); float t = float(h & 65535u) / 65536.0 * 6.2831853, c = float(h >> 16) / 65535.0 * 2.0 - 1.0, r = sqrt(max(0.0, 1.0 - c * c)); return vec3(cos(t) * r, sin(t) * r, c); }
+float perlin(vec3 p, int per, int s) {
+  ivec3 i = ivec3(floor(p)); vec3 f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0); float r = 0.0;
+  for (int m = 0; m < 8; m++) { ivec3 e = ivec3(m & 1, (m >> 1) & 1, m >> 2); vec3 fe = vec3(e), w = mix(1.0 - u, u, fe); r += dot(gd((i + e) % per, s), f - fe) * w.x * w.y * w.z; }
+  return r;
+}
+void main() {
+  vec3 p = vec3(floor(gl_FragCoord.xy), float(uK)) / SZ; ivec4 bf = ivec4(4, 5, 6, 8); vec4 r = vec4(0.0);
+  for (int c = 0; c < 4; c++) { float v = 0.0, a = 1.0, n = 0.0; for (int k = 0; k < 3; k++) { int per = bf[c] << k; v += a * perlin(p * float(per), per, c * 7 + k); n += a; a *= 0.5; } r[c] = clamp(v / n * 1.25 + 0.5, 0.0, 1.0); }
+  o = r;
+}`;
+
+// ---------- 光照 ----------
+const G_FIRE = `
+vec3 fire(float T) {
+  float t = max(T - 0.22, 0.0); vec3 c = mix(vec3(1.0, 0.12, 0.008), vec3(1.0, 0.26, 0.026), smoothstep(0.0, 0.7, t));
+  c = mix(c, vec3(1.0, 0.43, 0.10), smoothstep(0.9, 1.9, t)); c = mix(c, vec3(1.0, 0.68, 0.34), smoothstep(1.9, 3.0, t)); return c * (0.45 * t + 1.55 * t * t + 0.35 * t * t * t);
+}
+`;
+// 火光源：把温度场压成 32×20×5 的粗发光体（图集）
+const FS_EMIT = G_HEAD + G_FIRE + `
+uniform sampler3D t0; out vec4 o;
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy); ivec3 g = ivec3(f.x % 32, f.y, f.x / 32); vec3 c = vec3(0.0); int nz = max(1, int(grid.z) / 5);
+  for (int k = 0; k < nz; k++) for (int m = 0; m < 16; m++) c += fire(textureLod(t0, vec3((vec2(g.xy) + (vec2(m & 3, m >> 2) + 0.5) * 0.25) / vec2(32.0, 20.0), (float(g.z) + (float(k) + 0.5) / float(nz)) / 5.0), 0.0).r);
+  o = vec4(c / float(16 * nz), 1.0);
+}`;
+// 每个受光点把全部发光体按距离平方反比加起来
+const FS_GLOW = G_HEAD + `
+uniform sampler2D tE; out vec4 o;
+void main() {
+  vec3 p = vec3(gl_FragCoord.xy * 2.0, (float(uK) + 0.5) * 3.2), s = vec3(0.0);
+  for (int k = 0; k < 5; k++) for (int y = 0; y < 20; y++) for (int x = 0; x < 32; x++) { vec3 e = texelFetch(tE, ivec2(x + 32 * k, y), 0).rgb; if (e.r < 0.002) continue; vec3 d = vec3(float(x) * 2.0 + 1.0, float(y) * 2.0 + 1.0, (float(k) + 0.5) * 3.2) - p; s += e / (dot(d, d) + 5.0); }
+  s *= 1.9; o = vec4(s / (1.0 + 0.28 * max(s.r, max(s.g, s.b))), 1.0);   // 软上限：贴着爆心的烟不至于全白
+}`;
+// r = 烟对太阳的透过率，g = 建筑遮挡。朝太阳走 10 步，每步 ×1.35
+const FS_LIGHT = G_HEAD + `
+uniform sampler3D t0, t1, tS; out vec4 o;
+void main() {
+  vec3 u = vec3(gl_FragCoord.xy, float(uK) + 0.5) / grid.xyz, sz = grid.xyz * csz(), fs = grid.xyz / (grid.xyz + 1.0); float sum = 0.0, bl = 0.0, s = 0.0, ds = 0.5;
+  for (int i = 0; i < 10; i++) {
+    vec3 x = u + sun.xyz * (s + 0.5 * ds) / sz; if (any(lessThan(x, vec3(0.0))) || any(greaterThan(x, vec3(1.0)))) break;
+    vec4 a = textureLod(t0, x, 0.0), b = textureLod(t1, x, 0.0); sum += 0.55 * (1.3 * a.b + 0.8 * a.a + 0.5 * b.g + 0.35 * b.r + 0.7 * b.b + 0.7 * b.a) * ds; bl = max(bl, 1.0 - textureLod(tS, x * fs, 0.0).a); s += ds; ds *= 1.35;
+  }
+  o = vec4(exp(-sum), 1.0 - smoothstep(0.25, 0.8, bl), 0.0, 1.0);
+}`;
+// 逐格把颜色与光照合好，光线步进时每步只需采两张体积。L0 = 散射光×浓度, 浓度；L1 = 温度, 速度(X,Z,Y)
+const FS_LIT = G_HEAD + `
+uniform sampler3D tV, t0, t1, tS, tL, tG; uniform vec3 uSunC, uSkyC, uColA, uColB; layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
+void main() {
+  vec3 ns = vec3(textureSize(t0, 0)), u = vec3(gl_FragCoord.xy, float(uK) + 0.5) / ns, fs = grid.xyz / (grid.xyz + 1.0); vec4 s0 = texelFetch(t0, ivec3(ivec2(gl_FragCoord.xy), uK), 0), s1 = texelFetch(t1, ivec3(ivec2(gl_FragCoord.xy), uK), 0);
+  float m = s0.b + s0.a + s1.r + s1.g + s1.b + s1.a; o0 = vec4(0.0); o1 = vec4(s0.r, 0.0, 0.0, 0.0); if (m < 0.001 && s0.r < 0.05) return;
+  o1.yzw = textureLod(tV, (u * grid.xyz + 0.5) / (grid.xyz + 1.0), 0.0).xyz; float op = max(textureLod(tS, u * fs, 0.0).a, 0.3); if (grid.w < 0.5) op = 1.0;
+  vec3 alb = (vec3(0.10, 0.095, 0.09) * s0.b + vec3(0.50, 0.36, 0.22) * s0.a + vec3(0.80, 0.86, 0.90) * s1.r + vec3(0.82) * s1.g + uColA * s1.b + uColB * s1.a) / max(m, 1e-4);
+  vec4 li = textureLod(tL, u, 0.0); vec3 us = u + sun.xyz * 0.7 / (grid.xyz * csz()), gl = textureLod(tG, u, 0.0).rgb; vec4 q0 = textureLod(t0, us, 0.0), q1 = textureLod(t1, us, 0.0);
+  float lit = clamp(0.55 + 0.9 * (m - (q0.b + q0.a + dot(q1, vec4(1.0)))) / (m + 0.15), 0.12, 1.3), d = m / op;
+  o0 = vec4((alb * (uSunC * li.r * mix(0.12, 1.0, li.g) * lit + uSkyC * (0.40 + 0.60 * u.z)) + (alb * 0.8 + 0.02) * gl) * d, d);
+}`;
+// ============================================================================
+// 二、WebGL2 小工具：编译、贴图、按层渲染
+// ============================================================================
+const MAX_SRC = 40, MAX_SOL = 48, MAX_PROBE = 64, MAX_OWN = 32;
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+
+const GPU = { ok: false, why: '', name: '', pf: null, samples: 0, timer: null };
+(function detect() {
+  if (!gl) { GPU.why = '浏览器没有提供 WebGL2'; return; }
+  const f32 = gl.getExtension('EXT_color_buffer_float'), f16 = f32 || gl.getExtension('EXT_color_buffer_half_float');
+  const can = (i, f, t, d3) => {                               // 真的建一张贴图试一试，不只看扩展名
+    const x = gl.createTexture(), b = gl.createFramebuffer(), g = d3 ? gl.TEXTURE_3D : gl.TEXTURE_2D; gl.bindTexture(g, x); gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+    if (d3) { gl.texStorage3D(g, 1, i, 4, 4, 2); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, x, 0, 1); } else { gl.texStorage2D(g, 1, i, 4, 4); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, g, x, 0); }
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(b); gl.deleteTexture(x); return ok;
+  };
+  if (!f16 || !can(gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, true)) { GPU.why = '显卡不支持半浮点渲染目标'; return; }
+  GPU.pf = f32 && can(gl.R32F) ? gl.R32F : can(gl.R16F) ? gl.R16F : gl.RGBA16F;   // 压力尽量用单通道 32 位，不行就退到 16 位
+  GPU.rf = f32 && can(gl.RGBA32F) ? gl.RGBA32F : gl.RGBA16F;
+  try { const s = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES); GPU.samples = s && s.length ? Math.min(4, s[0]) : 0; } catch (e) { GPU.samples = 0; }
+  GPU.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'); GPU.par = gl.getExtension('KHR_parallel_shader_compile'); const d = gl.getExtension('WEBGL_debug_renderer_info'); GPU.name = String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); GPU.ok = true;
+})();
+
+const LINKING = [];
+/** 编译一对着色器。采样器按名字固定绑到贴图单元，其余 uniform 用反射得到的类型写入 */
+function program(vs, fs, defs = '') {
+  const head = `#define MAX_SRC ${MAX_SRC}\n#define MAX_SOL ${MAX_SOL}\n#define MAX_PROBE ${MAX_PROBE}\n#define MAX_OWN ${MAX_OWN}\n` + defs, put = s => s.replace(/^#version 300 es\n/, '#version 300 es\n' + head);
+  const p = gl.createProgram(), sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, put(s)); gl.compileShader(x); gl.attachShader(p, x); return x; });
+  gl.linkProgram(p); const o = { p, sh, u: null, units: {} }; LINKING.push(o); return o;
+}
+function finish(o) {
+  if (o.u) return; const p = o.p;
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('着色器编译失败：' + o.sh.map(s => gl.getShaderInfoLog(s)).join('\n') + gl.getProgramInfoLog(p));
+  o.sh.forEach(s => gl.deleteShader(s)); o.u = {}; gl.useProgram(p); let unit = 0;
+  for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const a = gl.getActiveUniform(p, i), name = a.name.replace(/\[0\]$/, ''), loc = gl.getUniformLocation(p, a.name); if (!loc) continue;
+    if ([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_SHADOW].includes(a.type)) { gl.uniform1i(loc, unit); o.units[name] = [unit++, a.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D]; } else o.u[name] = [loc, a.type, a.size];
+  }
+  [['Params', 0], ['Sources', 1], ['Solids', 2]].forEach(([n, b]) => { const k = gl.getUniformBlockIndex(p, n); if (k !== gl.INVALID_INDEX) gl.uniformBlockBinding(p, k, b); });
+}
+let CUR = null;
+function use(o, tex, uni) { if (!o.u) finish(o); if (CUR !== o) { gl.useProgram(o.p); CUR = o; } if (tex) bindTex(o, tex); if (uni) for (const k in uni) setU(o, k, uni[k]); return o; }
+function bindTex(o, tex) { for (const k in tex) { const s = o.units[k]; if (!s) continue; gl.activeTexture(gl.TEXTURE0 + s[0]); gl.bindTexture(s[1], tex[k].tex || tex[k]); } }
+function setU(o, name, v) {
+  const e = o.u[name]; if (!e) return; const [l, t] = e;
+  switch (t) {
+    case gl.FLOAT: v.length ? gl.uniform1fv(l, v) : gl.uniform1f(l, v); break; case gl.FLOAT_VEC2: gl.uniform2fv(l, v); break; case gl.FLOAT_VEC3: gl.uniform3fv(l, v); break; case gl.FLOAT_VEC4: gl.uniform4fv(l, v); break;
+    case gl.INT: case gl.BOOL: gl.uniform1i(l, v); break; case gl.INT_VEC4: gl.uniform4iv(l, v); break; case gl.INT_VEC2: gl.uniform2iv(l, v); break; case gl.INT_VEC3: gl.uniform3iv(l, v); break; case gl.FLOAT_MAT4: gl.uniformMatrix4fv(l, false, v); break;
+  }
+}
+const VAO0 = gl && gl.createVertexArray();
+function tri() { gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+
+const FMT = gl ? { [gl.RGBA16F]: 8, [gl.RGBA8]: 4, [gl.R32F]: 4, [gl.R16F]: 2, [gl.RGBA32F]: 16 } : {};
+let VRAM = 0;
+function tex2(w, h, fmt, filter = gl.NEAREST, wrap = gl.CLAMP_TO_EDGE) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  const bytes = w * h * (FMT[fmt] || 4); VRAM += bytes; const o = { tex: t, w, h, fmt, bytes }; return o;
+}
+/** 二维目标：一张颜色贴图加帧缓冲 */
+function target(w, h, fmt, filter) { const t = tex2(w, h, fmt, filter); t.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); return t; }
+function tex3(w, h, d, fmt, filter = gl.LINEAR, wrap = gl.CLAMP_TO_EDGE) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, t); gl.texStorage3D(gl.TEXTURE_3D, 1, fmt, w, h, d);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, filter], [gl.TEXTURE_MAG_FILTER, filter], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap], [gl.TEXTURE_WRAP_R, wrap]]) gl.texParameteri(gl.TEXTURE_3D, k, v);
+  const bytes = w * h * d * (FMT[fmt] || 4); VRAM += bytes; return { tex: t, w, h, d, fmt, bytes };
+}
+/** 给一组同尺寸三维贴图的每一层各建一个帧缓冲（一次可写两张） */
+function layers(...vols) {
+  const n = vols[0].d, out = []; for (let k = 0; k < n; k++) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); vols.forEach((v, i) => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, v.tex, 0, k)); if (vols.length > 1) gl.drawBuffers(vols.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); out.push(f); }
+  return { fbos: out, w: vols[0].w, h: vols[0].h, vols };
+}
+function runLayers(o, L, n = L.fbos.length) { gl.viewport(0, 0, L.w, L.h); const loc = o.u.uK && o.u.uK[0]; gl.bindVertexArray(VAO0); for (let k = 0; k < n; k++) { gl.bindFramebuffer(gl.FRAMEBUFFER, L.fbos[k]); if (loc) gl.uniform1i(loc, k); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
+function runTo(t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.viewport(0, 0, t.w, t.h); tri(); }
+function free(...xs) { for (const x of xs) { if (!x) continue; if (x.fbos) x.fbos.forEach(f => gl.deleteFramebuffer(f)); if (x.fbo) gl.deleteFramebuffer(x.fbo); if (x.depth) gl.deleteTexture(x.depth); if (x.tex) { gl.deleteTexture(x.tex); VRAM -= x.bytes || 0; } } }
+function ubo(binding, floats) { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, floats * 4, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, binding, b); const d = new Float32Array(floats); return { d, up(n = floats) { gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d, 0, n); } }; }
+// ============================================================================
+// 三、流体求解器：每步 = 速度 → 散度 → 多重网格压力 → 投影 → 状态
+// ============================================================================
+const DOM = { x: -32, z: -20, sx: 64, sz: 40, sy: 16 };
+const QUALITY = [
+  { name: '流畅', nx: 96, ny: 60, pre: 1, post: 1, coarse: 6, cheap: true, steps: 36 },
+  { name: '标准', nx: 128, ny: 80, pre: 1, post: 2, coarse: 8, cheap: false, steps: 56 },
+  { name: '精细', nx: 192, ny: 120, pre: 2, post: 2, coarse: 10, cheap: false, steps: 84 },
+  { name: '极简', nx: 64, ny: 40, pre: 1, post: 1, coarse: 6, cheap: true, steps: 26 },   // 只给没有独立显卡加速的机器自动使用
+];
+// 粗级系数的缩放。修正量用常量插值，取 0.25 会越过头，连着几级就发散；0.44 实测在全部档位都收敛
+const CO = 0.44;
+const PROG = {};
+function buildSolverPrograms() {
+  const P = (k, fs, d) => { PROG[k] = program(VS_FULL, fs, d); };
+  P('solid', FS_SOLID); P('comp', FS_COMP); P('coarse', FS_COARSE); P('div', FS_DIV); P('rb', FS_RB); P('restr', FS_RESTR); P('prolo', FS_PROLO); P('proj', FS_PROJ);
+  P('vel', FS_VEL); P('state', FS_STATE); P('velC', FS_VEL, '#define CHEAP\n'); P('stateC', FS_STATE, '#define CHEAP\n');
+  P('clearv', FS_CLEARV); P('fill', FS_FILL); P('move', FS_MOVE); P('movev', FS_MOVEV); P('probe', FS_PROBE); P('noise', FS_NOISE);
+  P('emit', FS_EMIT); P('glow', FS_GLOW); P('light', FS_LIGHT); P('lit', FS_LIT);
+}
+
+class Solver {
+  constructor() {
+    this.U = ubo(0, 15 * 4); this.S = ubo(1, 4 + MAX_SRC * 20); this.O = ubo(2, 4 + MAX_SOL * 12);
+    this.noise = tex3(64, 64, 64, gl.RGBA8, gl.LINEAR, gl.REPEAT); const L = layers(this.noise); use(PROG.noise); runLayers(PROG.noise, L); L.fbos.forEach(f => gl.deleteFramebuffer(f));
+    this.emitT = target(160, 20, gl.RGBA16F); this.glow = tex3(32, 20, 5, gl.RGBA16F); this.glowL = layers(this.glow); this.glowHot = 0;
+    this.probeT = target(MAX_PROBE, 3, GPU.rf); this.pts = new Float32Array(MAX_PROBE * 4); this.read = new Float32Array(MAX_PROBE * 12); this.raw = new Float32Array(MAX_PROBE * 12); this.pbo = [0, 1, 2].map(() => ({ b: gl.createBuffer(), s: null, f: 0 }));
+    this.halfRead = false; this.g = null; this.solidOn = true; this.time = 0;
+  }
+
+  /** 换网格。keep 为真时把流场搬到新网格上，画面不清空 */
+  setGrid(n, qi, keep) {
+    const q = QUALITY[qi], old = this.g; if (old && old.n === n && old.qi === qi) return; const nx = q.nx, ny = q.ny, h = DOM.sx / nx, dz = DOM.sy / n, g = { n, qi, q, nx, ny, h, dz };
+    const v = () => tex3(nx + 1, ny + 1, n + 1, gl.RGBA16F), s = () => tex3(nx * 2, ny * 2, n, gl.RGBA16F);
+    g.S = tex3(nx + 1, ny + 1, n + 1, gl.RGBA8); g.SL = layers(g.S);
+    g.V = [v(), v()]; g.C = v(); g.VL = layers(g.V[1]); g.PL = layers(g.V[0], g.C); g.A = [s(), s()]; g.B = [s(), s()]; g.AL = [layers(g.A[0], g.B[0]), layers(g.A[1], g.B[1])]; g.cur = 0;
+    g.L = tex3(nx, ny, n, gl.RGBA8); g.LL = layers(g.L); g.T = [s(), s()]; g.TL = layers(...g.T);
+    g.lv = []; let x = nx, y = ny, z = n, hl = h, dl = dz, cx = 1 / (h * h), iz = 1 / (dz * dz), fz = 1;
+    for (let l = 0; l < 4; l++) {
+      const cols = Math.max(1, Math.round(Math.sqrt((z + 1) * y / x)) || 1), rows = Math.ceil((z + 1) / cols), lv = { x, y, z, cols, cx, iz, fz, id: [x, y, z, cols], a: target((x + 1) * cols, (y + 1) * rows, gl.RGBA8), f: target(x * cols, y * Math.ceil(z / cols), GPU.pf), p: [0, 1].map(() => target(x * cols, y * Math.ceil(z / cols), GPU.pf)) }; g.lv.push(lv);
+      if (x % 2 || y % 2 || x < 16 || y / 2 < 8) break; const nh = hl * 2; fz = z % 2 === 0 && dl < 1.5 * nh ? 2 : 1; x /= 2; y /= 2; hl = nh; cx *= CO; if (fz === 2) { z /= 2; dl *= 2; iz *= CO; }
+    }
+    this.g = g; this.params(); this.voxelize();
+    if (keep && old) {
+      use(PROG.move, { t0: old.A[old.cur], t1: old.B[old.cur] }, { uN: [nx * 2, ny * 2, n] }); runLayers(PROG.move, g.AL[0]);
+      use(PROG.movev, { tV: old.V[0] }, { uN: [nx + 1, ny + 1, n + 1] }); runLayers(PROG.movev, g.PL);
+    } else this.clear();
+    if (old) { free(old.S, old.SL, ...old.V, old.C, old.VL, old.PL, ...old.A, ...old.B, ...old.AL, old.L, old.LL, ...old.T, old.TL); old.lv.forEach(l => free(l.a, l.f, ...l.p)); }
+  }
+
+  clear(fills) {
+    const g = this.g; this.wx = this.prm.wind[0]; this.dw = 0; this.params(); use(PROG.clearv); runLayers(PROG.clearv, g.PL); const b = new Float32Array(48), F = fills || [];
+    F.forEach((f, i) => { b.set([f.lo[0] - DOM.x, f.lo[2] - DOM.z, f.lo[1], f.grain ?? 0.25, f.hi[0] - DOM.x, f.hi[2] - DOM.z, f.hi[1], 0, f.T || 0, f.F || 0, f.K || 0, f.D || 0, f.W || 0, f.V || 0, f.A || 0, f.B || 0], i * 16); });
+    g.cur = 0; use(PROG.fill, { tN: this.noise, tS: g.S }, { uBox: b, uNb: F.length }); runLayers(PROG.fill, g.AL[0]); g.lv.forEach(l => l.p.forEach(p => { gl.bindFramebuffer(gl.FRAMEBUFFER, p.fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); })); this.glowHot = 2;
+  }
+
+  /** 障碍写进 uniform 块。每个障碍：{t: 0 盒 / 1 圆柱 / 2 椭球, c: [x,y,z], h: [半长], yaw, k: 实度} */
+  setSolids(list) { const d = this.O.d; d.fill(0); d[0] = Math.min(list.length, MAX_SOL); list.slice(0, MAX_SOL).forEach((s, i) => d.set([s.c[0] - DOM.x, s.c[2] - DOM.z, s.c[1], s.t, s.h[0], s.h[2], s.h[1], s.k ?? 1, Math.cos(s.yaw || 0), Math.sin(s.yaw || 0), 0, 0], 4 + i * 12)); this.O.up(); if (this.g) this.voxelize(); }
+  voxelize() { use(PROG.solid); runLayers(PROG.solid, this.g.SL); this.solidRev = (this.solidRev || 0) + 1; }
+
+  /** 参数块；prm 为当前可调参数，hero 为角色 */
+  params(dt = 1 / 60) {
+    const g = this.g, p = this.prm, d = this.U.d, h = this.hero, e = this.env;
+    d.set([g.nx, g.ny, g.n, this.solidOn ? 1 : 0, g.h, g.dz, dt, this.time % 1000, this.wx ?? p.wind[0], p.wind[1], 5, 0.15, p.buoy, p.vort, p.turb, 1, p.diff ?? 1, p.diss, p.cool * e.cool, 1, e.sun[0], e.sun[2], e.sun[1], this.dw || 0,
+      e.bA, e.fA, e.bB, e.fB, e.bT, e.fV, 0.9, 0.42, e.rotor[0] - DOM.x, e.rotor[2] - DOM.z, e.rotor[1], 5, p.rotor, 0.18, e.rotorOn ? 1 : 0, 0.8, -DOM.x, -DOM.z, 1.3, 11, 9, 3.2, 16, e.tornado ? p.tornado : 0, e.sand, 2.5, 2, 0.35,
+      h && h.on ? h.p[0] - DOM.x : 0, h && h.on ? h.p[2] - DOM.z : 0, h && h.on ? h.p[1] : 0, h && h.on ? 0.65 : 0, h && h.on ? h.v[0] : 0, h && h.on ? h.v[2] : 0, h && h.on ? h.p[1] + 2.1 : 0, 14]); this.U.up();
+  }
+  sources(list) { const d = this.S.d, n = Math.min(list.length, MAX_SRC), m = this.g.dz * 0.6; d[0] = n; for (let i = 0; i < n; i++) { const s = list[i], o = 4 + i * 20; d[o] = s.x - DOM.x; d[o + 1] = s.z - DOM.z; d[o + 2] = s.y; d[o + 3] = s.r; d[o + 4] = Math.max(s.ry, m); d[o + 5] = s.T; d[o + 6] = s.F; d[o + 7] = s.K; d[o + 8] = s.D; d[o + 9] = s.W; d[o + 10] = s.V; d[o + 11] = s.A; d[o + 12] = s.B; d[o + 13] = s.vx; d[o + 14] = s.vz; d[o + 15] = s.vy; d[o + 16] = s.pull; d[o + 17] = s.rad; d[o + 18] = s.exp; d[o + 19] = s.grain; if (s.T > 0.4) this.glowHot = 8; } this.S.up(4 + n * 20); }
+
+  /** 走一步 */
+  step(dt, list) {
+    const g = this.g, lv = g.lv, L0 = lv[0]; this.time += dt; this.dw = clamp(this.prm.wind[0] - this.wx, -12 * dt, 12 * dt); this.wx += this.dw; this.params(dt); this.sources(list); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
+    use(PROG.comp, { tS: g.S }, { uL: L0.id }); runTo(L0.a);
+    for (let l = 1; l < lv.length; l++) { use(PROG.coarse, { tA: lv[l - 1].a }, { uL: lv[l - 1].id, uC: lv[l].id, uFz: lv[l].fz }); runTo(lv[l].a); }
+    const vp = g.q.cheap ? PROG.velC : PROG.vel, sp = g.q.cheap ? PROG.stateC : PROG.state;
+    use(vp, { tA: L0.a, tV: g.V[0], t0: g.A[g.cur], t1: g.B[g.cur], tC: g.C, tN: this.noise }, { uL: L0.id }); runLayers(vp, g.VL);
+    use(PROG.div, { tA: L0.a, tV: g.V[1], t0: g.A[g.cur] }, { uL: L0.id }); runTo(L0.f);
+    this.vcycle(0);
+    use(PROG.proj, { tA: L0.a, tV: g.V[1], tP: L0.p[0] }, { uL: L0.id }); runLayers(PROG.proj, g.PL);
+    use(sp, { tA: L0.a, tV: g.V[0], t0: g.A[g.cur], t1: g.B[g.cur], tN: this.noise }, { uL: L0.id }); runLayers(sp, g.AL[1 - g.cur]); g.cur = 1 - g.cur;
+  }
+  smooth(lv, n, om) { const o = use(PROG.rb, { tA: lv.a, tF: lv.f }, { uL: lv.id }); for (let i = 0; i < n * 2; i++) { bindTex(o, { tP: lv.p[0] }); setU(o, 'uX', [lv.cx, lv.iz, om, i & 1]); runTo(lv.p[1]); lv.p.reverse(); } }
+  /** V 循环：细级抹平毛刺，粗级负责把压力传到远处（墙前的高压靠它在一步之内就绕过去） */
+  vcycle(l) {
+    const g = this.g, a = g.lv[l], b = g.lv[l + 1]; if (!b) { this.smooth(a, g.q.coarse, 1.5); return; }
+    this.smooth(a, g.q.pre, 1.15); use(PROG.restr, { tA: a.a, tP: a.p[0], tF: a.f }, { uL: a.id, uC: b.id, uFz: b.fz, uX: [a.cx, a.iz, 0, 0] }); runTo(b.f);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, b.p[0].fbo); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); this.vcycle(l + 1);
+    use(PROG.prolo, { tA: a.a, tP: a.p[0], tQ: b.p[0] }, { uL: a.id, uC: b.id, uFz: b.fz, uX: [a.cx, a.iz, 0, 0] }); runTo(a.p[1]); a.p.reverse(); this.smooth(a, g.q.post, 1.15);
+  }
+
+  /** 每个画面帧一次：太阳透过率、火光、合好光照的体积 */
+  light(env) {
+    const g = this.g, A = g.A[g.cur], B = g.B[g.cur]; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+    if (this.glowHot > 0) { this.glowHot -= 1 / 60; use(PROG.emit, { t0: A }); runTo(this.emitT); use(PROG.glow, { tE: this.emitT }); runLayers(PROG.glow, this.glowL); }
+    use(PROG.light, { t0: A, t1: B, tS: g.S }); runLayers(PROG.light, g.LL);
+    use(PROG.lit, { tV: g.V[0], t0: A, t1: B, tS: g.S, tL: g.L, tG: this.glow }, { uSunC: env.sunC, uSkyC: env.skyC, uColA: env.colA, uColB: env.colB }); runLayers(PROG.lit, g.TL);
+  }
+
+  /** 探针异步回读：先画进小贴图，再经 PBO 拷出，隔几帧取，不卡渲染 */
+  probe(list) {
+    const p = this.pts; p.fill(0); list.forEach((q, i) => { if (i < MAX_PROBE) p.set([q[0] - DOM.x, q[2] - DOM.z, q[1], q[3]], i * 4); });
+    const slot = this.pbo.find(x => !x.s); if (!slot) return; const g = this.g, L0 = g.lv[0]; use(PROG.probe, { tA: L0.a, tV: g.V[0], t0: g.A[g.cur], t1: g.B[g.cur] }, { uL: L0.id, uPt: p }); runTo(this.probeT);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER, slot.b); if (!slot.f) gl.bufferData(gl.PIXEL_PACK_BUFFER, MAX_PROBE * 48, gl.STREAM_READ); gl.readPixels(0, 0, MAX_PROBE, 3, gl.RGBA, gl.FLOAT, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); slot.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); slot.n = list.length; slot.f = this.frame = (this.frame || 0) + 1; gl.flush();
+  }
+  poll() {
+    let got = false; for (const x of [...this.pbo].sort((a, b) => a.f - b.f)) { if (!x.s) continue; const st = gl.clientWaitSync(x.s, 0, 0); if (st !== gl.ALREADY_SIGNALED && st !== gl.CONDITION_SATISFIED) continue; gl.deleteSync(x.s); x.s = null; gl.bindBuffer(gl.PIXEL_PACK_BUFFER, x.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.raw); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (x.f < (this.lastF || 0)) continue; this.lastF = x.f; this.read.set(this.raw); got = true; }
+    return got;
+  }
+  /** 第 i 个探针：u、v、w 为风的 X、Z、竖直分量 */
+  at(i) { const r = this.read, a = i * 4, b = (MAX_PROBE + i) * 4, c = (MAX_PROBE * 2 + i) * 4; return { u: r[a], v: r[a + 1], w: r[a + 2], T: r[a + 3], K: r[b], D: r[b + 1], W: r[b + 2], V: r[b + 3], A: r[c], B: r[c + 1], ok: r[c + 2] }; }
+}
+// ============================================================================
+// 四、画面着色器：场景、阴影、体积光线步进、层面片、箭头、体素、合成
+// ============================================================================
+const G_VERT = `
+layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 2) in vec4 aC; layout(location = 3) in vec4 aE;
+uniform mat4 uVP, uM; uniform vec4 uTint; uniform vec4 uOwn[MAX_OWN]; uniform float uTime; uniform vec3 uGrid; uniform sampler3D tV;
+out vec3 vP, vN; out vec4 vC, vE; flat out int vMat;
+vec3 windAt(vec3 p) { vec3 u = vec3(p.x + 32.0, p.z + 20.0, p.y) / vec3(64.0, 40.0, 16.0); if (any(lessThan(u, vec3(0.0))) || any(greaterThan(u, vec3(1.0)))) return vec3(0.0); return textureLod(tV, (u * uGrid + 0.5) / (uGrid + 1.0), 0.0).xzy; }
+void place() {
+  vec3 p = aP, n = aN; int code = int(aC.a + 0.5), mat = code & 63, own = code >> 6; vec4 col = vec4(aC.rgb, 1.0), ow = uOwn[own]; vE = aE;   // aC.a = 材质 + 64 × 所属物件
+  if (mat == 4) {          // 叶：直接读当地流速，风大就往下风压、抖得快
+    vec3 w = windAt(p); float s = min(length(w), 16.0), f = aE.z; p += w * 0.026 * f + 0.045 * f * (0.25 + 0.12 * s) * vec3(sin(uTime * (3.0 + 0.5 * s) + aE.w * 40.0), 0.5 * sin(uTime * 4.3 + aE.w * 61.0), cos(uTime * (2.6 + 0.6 * s) + aE.w * 23.0));
+    col.rgb = mix(col.rgb, vec3(0.018, 0.015, 0.013), ow.z); vE.z = ow.z;
+  } else if (mat == 6) {   // 旗：aP = 杆顶，aE = (沿旗长, 沿旗高, -, 旗长)
+    vec2 w = ow.xy; float s = length(w), lift = 1.0 - exp(-s * s / 14.0); vec2 d = s > 0.05 ? w / s : vec2(1.0, 0.0); vec3 dir = vec3(d.x, 0.0, d.y), sd = vec3(-d.y, 0.0, d.x);
+    float L = aE.x * aE.w, rp = sin(aE.x * 7.0 - uTime * (3.0 + s * 1.4)) * aE.x * (0.06 + 0.22 * lift * (1.0 - 0.3 * lift));
+    p = aP + dir * L * mix(0.18, 0.97, lift) + vec3(0.0, -L * mix(0.92, 0.12, lift) - aE.y, 0.0) + sd * rp; n = normalize(sd + dir * cos(aE.x * 7.0 - uTime * (3.0 + s * 1.4)) * 0.6 * lift);
+  } else { p = (uM * vec4(p, 1.0)).xyz; n = normalize(mat3(uM) * n); if (own > 0) col.rgb = mix(col.rgb, vec3(0.02, 0.017, 0.015), ow.z * 0.9); }
+  vP = p; vN = n; vC = vec4(mix(col.rgb, uTint.rgb, uTint.a), col.a); vMat = mat; gl_Position = uVP * vec4(p, 1.0);
+}
+`;
+const VS_SCENE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D;
+` + G_VERT + `void main() { place(); }`;
+
+const G_LEAF = `
+// 一张叶片卡：几片椭圆叶拼成的镂空
+float leafCut(vec2 uv, float seed) {
+  vec2 p = uv * 2.0 - 1.0; float d = -1.0;
+  for (int i = 0; i < 6; i++) { float a = float(i) * 1.047 + seed * 6.28, r = i == 5 ? 0.05 : 0.46; vec2 c = vec2(cos(a), sin(a)) * r, q = p - c; float b = a + 0.5 + seed * 2.0; q = vec2(cos(b) * q.x + sin(b) * q.y, -sin(b) * q.x + cos(b) * q.y); d = max(d, 1.0 - length(q / vec2(0.44, 0.23))); }
+  return d;
+}
+`;
+const FS_SHADOW = `#version 300 es
+precision highp float; precision highp int; in vec4 vE; in vec3 vP, vN; in vec4 vC; flat in int vMat;
+` + G_LEAF + `void main() { if (vMat == 4 && leafCut(vE.xy, vE.w) < vE.z * 0.45) discard; if (vMat == 8) discard; }`;
+
+const FS_SCENE = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2DShadow;
+in vec3 vP, vN; in vec4 vC, vE; flat in int vMat; out vec4 o;
+uniform vec3 uSun, uSunC, uSkyC, uBg, uEye; uniform mat4 uSVP; uniform sampler2DShadow tSh; uniform sampler3D tL, tG, tS; uniform vec3 uGrid; uniform float uTime, uFade, uFireK; uniform vec4 uGA; uniform vec4 uCursor;
+float h1(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+vec2 h2(vec2 p) { float n = h1(p); return vec2(n, h1(p + n + 17.0)); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h1(i), h1(i + vec2(1, 0)), f.x), mix(h1(i + vec2(0, 1)), h1(i + 1.0), f.x), f.y); }
+float fbm(vec2 p) { return 0.5 * vn(p) + 0.25 * vn(p * 2.03 + 7.1) + 0.125 * vn(p * 4.1 + 3.7) + 0.0625 * vn(p * 8.3); }
+` + G_LEAF + `
+float edge(float d, float w, float a) { return 1.0 - smoothstep(w - a, w + a, d); }
+// 砌块：返回 (砖面 0..1, 每块随机数, 缝边高差)
+vec3 blocks(vec2 uv, vec2 sz, float mortar) {
+  float row = floor(uv.y / sz.y); uv.x += mod(row, 2.0) * sz.x * 0.5; vec2 id = vec2(floor(uv.x / sz.x), row), f = (uv / sz - vec2(id.x, row)) * sz, d = min(f, sz - f); float a = max(fwidth(uv.x), fwidth(uv.y)) * 0.75 + 0.004, e = min(d.x, d.y);
+  return vec3(smoothstep(mortar - a, mortar + a, e), h1(id + 3.7), smoothstep(mortar, mortar + 0.10, e));
+}
+vec2 cracks(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), r = g + h2(i + g) - f; float d = dot(r, r); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return vec2(sqrt(a), sqrt(b) - sqrt(a)); }
+void main() {
+  vec3 N = normalize(vN), P = vP, V = normalize(uEye - P); if (!gl_FrontFacing && (vMat == 4 || vMat == 6)) N = -N; vec3 alb = vC.rgb, em = vec3(0.0); float ao = 1.0, spec = 0.0, a = 1.0, trans = 0.0;
+  if (vMat == 4) {
+    float c = leafCut(vE.xy, vE.w) - vE.z * 0.45; a = smoothstep(0.0, 0.12, c); if (a < 0.02) discard;
+    alb *= 0.72 + 0.55 * c + 0.25 * vn(P.xz * 2.0); trans = 0.35;
+  } else if (vMat == 1 || vMat == 9) {
+    vec3 n = abs(N); vec2 uv = n.y > 0.6 ? P.xz : n.x > n.z ? P.zy : P.xy; if (vMat == 9) uv = n.y > 0.6 ? P.xz : vec2(vE.x, P.y); vec3 b = blocks(uv + 0.013, vMat == 9 ? vec2(1.256, 0.62) : vec2(1.25, 0.625), 0.022);
+    alb *= mix(0.42, 0.86 + 0.26 * b.y, b.x) * mix(0.82, 1.0, b.z) * (0.86 + 0.28 * fbm(uv * 3.0));
+  } else if (vMat == 2) { alb *= 0.75 + 0.5 * vn(vec2(P.y * 1.2 + vE.x * 3.0, vE.y * 18.0 + P.y * 0.3)); }
+  else if (vMat == 3) { spec = 0.55; alb *= 0.9 + 0.2 * vn(P.xy * 9.0); }
+  else if (vMat == 5) { float m = smoothstep(0.52, 0.72, fbm(P.xz * 1.6 + 4.0) + 0.42 * N.y - 0.12); alb = mix(alb * (0.7 + 0.6 * fbm(P.xz * 3.1 + P.y * 2.0)), vec3(0.12, 0.20, 0.06), m * 0.75); }
+  else if (vMat == 7) { em = alb * 2.2; }
+  else if (vMat == 8) { vec2 q = floor(gl_FragCoord.xy); if (mod(q.x + q.y * 2.0, 5.0) > 0.5) discard; }
+  else if (vMat == 11) { vec2 u = abs(vE.xy - 0.5); float b = max(step(0.42, u.x), step(0.42, u.y)); alb *= mix(0.72 + 0.3 * vn(vec2(vE.x * 22.0, vE.y * 2.5)), 1.12, b) * (1.0 - 0.55 * step(0.405, max(u.x, u.y)) * step(max(u.x, u.y), 0.425)); }
+  else if (vMat >= 20) {
+    vec2 u = P.xz; float f = fbm(u * 0.35), aa = max(fwidth(u.x), fwidth(u.y));
+    if (vMat == 20) { vec3 b = blocks(u.yx * vec2(1.0, 1.0) + 0.31, vec2(2.0, 1.0), 0.03); alb = mix(vec3(0.30, 0.31, 0.29), vec3(0.42, 0.42, 0.40), b.y) * mix(0.55, 1.0, b.x) * mix(0.88, 1.0, b.z) * (0.80 + 0.36 * fbm(u * 1.7)); }
+    else if (vMat == 21) { float g = fbm(u * 1.3), h = vn(u * 14.0); alb = mix(vec3(0.075, 0.13, 0.035), vec3(0.17, 0.20, 0.06), smoothstep(0.28, 0.66, f + 0.25 * g)) * (0.62 + 0.75 * h * g + 0.3 * g); }
+    else if (vMat == 22) { float rp = sin(u.x * 5.2 + 3.0 * fbm(u * 0.5) + u.y * 1.3); alb = mix(vec3(0.50, 0.37, 0.21), vec3(0.63, 0.49, 0.30), f * 1.2) * (0.90 + 0.05 * rp + 0.18 * (vn(u * 9.0) - 0.5)); N = normalize(N + vec3(0.07 * cos(u.x * 5.2 + 3.0 * fbm(u * 0.5) + u.y * 1.3), 0.0, 0.0)); }
+    else if (vMat == 23) { vec3 b = blocks(u + 0.4, vec2(2.0, 1.0), 0.035); alb = mix(vec3(0.085, 0.095, 0.12), vec3(0.15, 0.16, 0.19), b.y * 0.7 + 0.3 * f) * mix(0.35, 1.0, b.x) * mix(0.8, 1.0, b.z); spec = 0.10 * b.x; }
+    else if (vMat == 24) { vec2 g1 = abs(fract(u + 0.5) - 0.5), g5 = abs(fract(u / 5.0 + 0.5) - 0.5) * 5.0; float l1 = edge(min(g1.x, g1.y), 0.012, aa * 0.7) * 0.35 * smoothstep(0.35, 0.06, aa), l5 = edge(min(g5.x, g5.y), 0.03, aa * 0.7); alb = mix(vec3(0.33, 0.36, 0.39), vec3(0.17, 0.20, 0.23), max(l1, l5 * 0.9)); }
+    else { vec2 c = cracks(u * 0.9 + 0.5 * fbm(u)); alb = mix(vec3(0.16, 0.12, 0.09), vec3(0.24, 0.18, 0.13), f + 0.2 * vn(u * 6.0)) * mix(0.28, 1.0, smoothstep(0.02, 0.10 + aa, c.y)); }
+    if (uCursor.w > 0.0) { float r = abs(length(u - uCursor.xz) - uCursor.w); em += uGA.rgb * edge(r, 0.035, aa) * 1.6; }
+  }
+  if (vC.a < 0.5) discard;
+  vec3 u = vec3(P.x + 32.0, P.z + 20.0, P.y) / vec3(64.0, 40.0, 16.0); bool in3 = all(greaterThan(u, vec3(-0.01))) && all(lessThan(u, vec3(1.0)));
+  // 太阳阴影（树叶镂空都算）
+  vec4 s = uSVP * vec4(P + N * 0.10, 1.0); vec3 sc = s.xyz * 0.5 + 0.5; float sh = 1.0, ndl = max(dot(N, uSun), 0.0);
+  if (all(greaterThan(sc, vec3(0.0))) && all(lessThan(sc, vec3(1.0)))) { sh = 0.0; float rot = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853; for (int i = 0; i < 8; i++) { float t = float(i) * 2.399963 + rot, r = sqrt((float(i) + 0.5) / 8.0) * 1.9 / 2048.0; sh += texture(tSh, vec3(sc.xy + vec2(cos(t), sin(t)) * r, sc.z - 0.0009)); } sh /= 8.0; }
+  float smoke = 1.0; vec3 fl = vec3(0.0);
+  if (in3) {
+    vec3 q = vec3(P.x + N.x * 0.5 + 32.0, P.z + N.z * 0.5 + 20.0, P.y + N.y * 0.4) / vec3(64.0, 40.0, 16.0); smoke = mix(1.0, textureLod(tL, q, 0.0).r, 0.85);
+    vec3 fs = uGrid / (uGrid + 1.0), a1 = vec3(P.x + N.x * 0.9 + 32.0, P.z + N.z * 0.9 + 20.0, P.y + N.y * 0.9) / vec3(64.0, 40.0, 16.0), a2 = vec3(P.x + N.x * 2.0 + 32.0, P.z + N.z * 2.0 + 20.0, P.y + N.y * 2.0) / vec3(64.0, 40.0, 16.0); if (vMat != 4) ao = 0.35 + 0.65 * (0.5 * textureLod(tS, a1 * fs, 0.0).a + 0.5 * textureLod(tS, a2 * fs, 0.0).a); else ao = 0.45 + 0.55 * clamp((P.y - 5.0) / 6.0, 0.0, 1.0);
+    // 火光：取体积里算好的漫射火光，按亮度梯度估一个方向
+    vec3 e = vec3(1.2, 1.2, 0.0), lm = vec3(0.4, 0.5, 0.1); vec3 g0 = textureLod(tG, q, 0.0).rgb; vec3 dx = vec3(2.0 / 64.0, 0.0, 0.0), dz = vec3(0.0, 2.0 / 40.0, 0.0), dy = vec3(0.0, 0.0, 3.2 / 16.0);
+    vec3 gr = vec3(dot(textureLod(tG, q + dx, 0.0).rgb - textureLod(tG, q - dx, 0.0).rgb, lm), dot(textureLod(tG, q + dy, 0.0).rgb - textureLod(tG, q - dy, 0.0).rgb, lm) * 0.6 + 1e-4, dot(textureLod(tG, q + dz, 0.0).rgb - textureLod(tG, q - dz, 0.0).rgb, lm)); vec2 ed = min(u.xy, 1.0 - u.xy) * vec2(64.0, 40.0); fl = g0 * (0.30 + 0.90 * max(dot(N, normalize(gr)), 0.0)) * uFireK * smoothstep(0.0, 7.0, min(ed.x, ed.y));
+  }
+  float hemi = N.y * 0.5 + 0.5; vec3 amb = uSkyC * mix(vec3(0.42, 0.40, 0.37), vec3(1.0), hemi) * ao, dif = uSunC * (ndl + trans * max(dot(-N, uSun), 0.0)) * sh * smoke;
+  vec3 c = alb * (amb + dif + fl) + em; if (spec > 0.0) { vec3 H = normalize(uSun + V); c += spec * (uSunC * pow(max(dot(N, H), 0.0), 48.0) * sh * smoke + uSkyC * pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.6 + fl * 0.15); }
+  if (vMat >= 20) c = mix(c, uBg, smoothstep(uFade * 0.55, uFade, length(P.xz * vec2(0.82, 1.0) - uGA.w)));
+  o = vec4(c, a);
+}`;
+
+// 草：每根都读当地流速，被下洗和爆轰压倒
+const VS_GRASS = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D;
+uniform mat4 uVP; uniform float uTime; uniform vec3 uGrid, uArea, uTone; uniform sampler3D tV, tS; out vec3 vP, vN; out vec4 vC, vE; flat out int vMat;
+float h(int n) { uint x = uint(n) * 747796405u + 2891336453u; x = ((x >> ((x >> 28) + 4u)) ^ x) * 277803737u; return float((x >> 22) ^ x) / 4294967295.0; }
+void main() {
+  int i = gl_InstanceID, tuft = i / 7; float r0 = h(tuft * 5), r1 = h(tuft * 5 + 1); vec3 b = vec3((r0 - 0.5) * uArea.x + (h(i * 3 + 11) - 0.5) * 0.7, 0.0, (r1 - 0.5) * uArea.y + (h(i * 3 + 12) - 0.5) * 0.7);
+  vec3 u = vec3(b.x + 32.0, b.z + 20.0, 0.45) / vec3(64.0, 40.0, 16.0), w = vec3(0.0); float open = 1.0; if (all(greaterThan(u, vec3(0.0))) && all(lessThan(u, vec3(1.0)))) { vec3 q = (u * uGrid + 0.5) / (uGrid + 1.0); w = textureLod(tV, q, 0.0).xzy; open = textureLod(tS, u * uGrid / (uGrid + 1.0), 0.0).a; }
+  float H = uArea.z * (0.55 + 0.9 * h(i * 3 + 13)) * step(0.6, open), t = float(gl_VertexID / 2) / 2.0, sd = float(gl_VertexID & 1) * 2.0 - 1.0, an = h(i * 3 + 14) * 6.283, s = min(length(w.xz), 14.0);
+  if (gl_VertexID == 4) sd = 0.0; vec2 side = vec2(cos(an), sin(an)), bend = w.xz * 0.055 + vec2(sin(uTime * 2.1 + b.x), cos(uTime * 1.7 + b.z)) * 0.05 + side.yx * 0.10 + vec2(sin(uTime * (6.0 + s) + an)) * 0.012 * s; float bl = min(length(bend), 0.95); bend = bend / max(length(bend), 1e-3) * bl;
+  vec3 p = b + vec3(bend.x * t * t * H, t * H * sqrt(1.0 - bl * bl * t), bend.y * t * t * H) + vec3(side.x, 0.0, side.y) * sd * 0.028 * (1.0 - t); vP = p; vN = normalize(vec3(-bend.x * 0.4, 1.0, -bend.y * 0.4)); vC = vec4(uTone * (0.45 + 0.75 * t) * (0.7 + 0.6 * h(i * 3 + 15)), 1.0); vE = vec4(0.0); vMat = 0; gl_Position = uVP * vec4(p, 1.0);
+}`;
+
+// ---------- 体积光线步进：在场景深度处截止，所以烟与柱子、墙、角色的前后关系自动正确 ----------
+const FS_MARCH = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2D;
+uniform mat4 uInv; uniform vec2 uRes; uniform sampler2D tD; uniform sampler3D tT0, tT1, tN; uniform float uN, uDetail, uDensity, uExt, uFire, uTime; uniform int uSteps; out vec4 o;
+const vec3 BMIN = vec3(-32.0, 0.0, -20.0), BS = vec3(64.0, 16.0, 40.0);
+` + G_FIRE + `
+// 5 层时竖直用三次 B 样条，10 / 20 层用硬件线性
+vec4 lay(sampler3D t, vec3 u) {
+  if (uN > 8.0) return textureLod(t, u, 0.0);
+  float q = u.z * uN - 0.5, k = floor(q), f = q - k, g = 1.0 - f, w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f * f + 3.0 * f * f * f) / 6.0, w3 = f * f * f / 6.0, w2 = 1.0 - w0 - w1 - w3, a = w0 + w1, b = w2 + w3;
+  return textureLod(t, vec3(u.xy, (k - 0.5 + w1 / a) / uN), 0.0) * a + textureLod(t, vec3(u.xy, (k + 1.5 + w3 / b) / uN), 0.0) * b;
+}
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes, nd = uv * 2.0 - 1.0; float z = textureLod(tD, uv, 0.0).r; vec4 n4 = uInv * vec4(nd, -1.0, 1.0), f4 = uInv * vec4(nd, 1.0, 1.0), s4 = uInv * vec4(nd, z * 2.0 - 1.0, 1.0);
+  vec3 ro = n4.xyz / n4.w, rd = normalize(f4.xyz / f4.w - ro); float ts = dot(s4.xyz / s4.w - ro, rd); o = vec4(0.0);
+  vec3 inv = 1.0 / (rd + vec3(1e-6)), a = (BMIN - ro) * inv, b = (BMIN + BS - ro) * inv, lo = min(a, b), hi = max(a, b); float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(min(hi.x, hi.y), hi.z), ts); if (t1 <= t0) return;
+  float L = t1 - t0, dz = 16.0 / uN; int n = clamp(int(ceil(max(L / 0.7, abs(rd.y) * L / dz * 4.0))), 8, uSteps);
+  float full = L / float(n), ds = full, next = t0 + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * full * 0.5, A = 0.0; vec3 col = vec3(0.0);
+  for (int i = 0; i < n * 2 && next < t1 && A < 0.985; i++) {          // 空处走整步，有烟有火走半步
+    float t = next; vec3 p = ro + rd * t, u = ((p - BMIN) / BS).xzy; ds = full; next = t + full;
+    vec3 nz = textureLod(tN, p / vec3(7.3, 5.9, 7.3) + vec3(0.0, -uTime * 0.04, 0.0), 0.0).rgb - 0.5; u.z = clamp(u.z + nz.b * 0.7 / uN, 0.0, 1.0);   // 层高扰动，打破整齐的水平面
+    vec4 l0 = lay(tT0, u); vec4 l1 = lay(tT1, u); if (l0.a < 0.003 && l1.r < 0.05) continue; ds = full * 0.5; next = t + ds;
+    vec3 vel = l1.ywz, q = p - vel * min(1.0, 3.0 / (length(vel) + 0.01)) * 0.12;            // 细节噪声顺着流向走
+    vec3 n2 = textureLod(tN, q / 2.6 + vec3(0.0, -uTime * 0.10, 0.0), 0.0).rgb - 0.5; float dn = uDetail * (nz.r * 1.1 + n2.g * 0.9), m = l0.a, d = max(0.0, m * (1.0 + 1.3 * dn) - 0.14 * (0.7 - dn) * smoothstep(0.8, 0.1, m)) * uDensity;
+    vec2 e = min(u.xy, 1.0 - u.xy) * BS.xz; float eg = clamp(min(min(e.x, e.y), BS.y - p.y) / 1.2, 0.0, 1.0); d *= eg;
+    float T = l1.r * (1.0 + 0.7 * dn), ff = smoothstep(0.24, 0.55, T), aS = 1.0 - exp(-(d * uExt + ff * 0.35) * ds), soft = clamp((ts - t) / 0.35, 0.0, 1.0); aS *= soft;
+    col += (1.0 - A) * (l0.rgb / max(m, 1e-3) * aS * (1.0 - 0.8 * ff) + fire(T) * ff * uFire * (1.0 - exp(-ds * 0.9)) * soft * eg); A += (1.0 - A) * aS;
+  }
+  o = vec4(col, A);
+}`;
+
+// ---------- 层面片：求解器有几层就画几张，如实显示，不做层间插值 ----------
+const G_LIFT = `
+uniform vec3 uGrid; uniform float uExplode, uGap; uniform int uSlice;
+float layerY(float k) { return (k + 0.5) * 16.0 / uGrid.z + uExplode * k * 24.0 / uGrid.z; }
+`;
+const VS_SHEET = `#version 300 es
+precision highp float; precision highp int; uniform mat4 uVP; uniform float uFlip; out vec3 wp; flat out float layer;
+` + G_LIFT + `
+void main() { vec2 q = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1); layer = uFlip > 0.5 ? uGrid.z - 1.0 - float(gl_InstanceID) : float(gl_InstanceID); wp = vec3(q.x * 64.0 - 32.0, layerY(layer), q.y * 40.0 - 20.0); gl_Position = uVP * vec4(wp, 1.0); }`;
+const FS_SHEET = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2D;
+in vec3 wp; flat in float layer; out vec4 o; uniform sampler3D t0, t1, tV, tC, tS, tT0; uniform sampler2D tP; uniform ivec4 uL; uniform int uView; uniform float uExt, uFire, uDensity, uSolid, uRdY; uniform vec3 uLine;
+` + G_LIFT + G_FIRE + `
+vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 0.6667, 0.3333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+vec3 heat(float x) { x = clamp(x, 0.0, 1.0); return clamp(vec3(x * 2.6, x * 2.6 - 0.9, x * 4.0 - 3.0), 0.0, 1.0) + vec3(0.02, 0.02, 0.10) * (1.0 - x); }
+vec3 sgn(float x) { x = clamp(x, -1.0, 1.0); return x < 0.0 ? mix(vec3(0.75), vec3(0.03, 0.20, 0.85), -x) : mix(vec3(0.75), vec3(0.90, 0.16, 0.04), x); }
+void main() {
+  vec3 u = vec3((wp.x + 32.0) / 64.0, (wp.z + 20.0) / 40.0, (layer + 0.5) / uGrid.z), q = u * uGrid; ivec3 c = clamp(ivec3(q), ivec3(0), ivec3(uGrid) - 1); float open = mix(1.0, texelFetch(tS, c, 0).a, uSolid), on = uSlice < 0 || int(layer + 0.5) == uSlice ? 1.0 : 0.03;
+  vec4 s0 = textureLod(t0, u, 0.0), s1 = textureLod(t1, u, 0.0); float m = s0.b + s0.a + s1.r + s1.g + s1.b + s1.a, A; vec3 col;
+  if (uView == 0) { vec4 l = textureLod(tT0, u, 0.0); float path = 16.0 / uGrid.z / max(uRdY, 0.2), ff = smoothstep(0.24, 0.55, s0.r); A = 1.0 - exp(-(l.a * uExt * uDensity + ff * 0.35) * path); col = l.rgb / max(l.a, 1e-3) * A * (1.0 - 0.8 * ff) + fire(s0.r) * ff * uFire * (1.0 - exp(-path * 0.9)); }
+  else {
+    float k; vec3 v = textureLod(tV, (q + 0.5) / (uGrid + 1.0), 0.0).xyz;
+    if (uView == 1) { float s = length(v); col = mix(vec3(0.75), hue(atan(v.y, v.x) / 6.2831853 + 0.53), 0.82) * (0.10 + 0.90 * clamp(s / 8.0, 0.0, 1.0)); k = s / 5.0; }
+    else if (uView == 2) { float w = textureLod(tC, q / (uGrid + 1.0), 0.0).a; col = heat(w / 9.0); k = w / 6.0; }
+    else if (uView == 3) { col = s0.r < 0.0 ? mix(vec3(0.03, 0.03, 0.08), vec3(0.15, 0.55, 1.0), clamp(-s0.r * 2.5, 0.0, 1.0)) : heat(s0.r / 2.4); k = abs(s0.r) * 1.6; }
+    else if (uView == 4) { float p = texelFetch(tP, ivec2(c.x + uL.x * (c.z % uL.w), c.y + uL.y * (c.z / uL.w)), 0).r * 60.0; col = sgn(p / 26.0); k = abs(p) / 9.0; }
+    else if (uView == 5) { col = mix(vec3(0.02, 0.05, 0.08), mix(vec3(0.10, 0.62, 0.66), vec3(1.0, 0.98, 0.86), clamp(m - 0.5, 0.0, 1.0)), clamp(m * 1.6, 0.0, 1.0)); k = m * 1.5; }
+    else { col = mix(vec3(0.95, 0.42, 0.08), vec3(0.75), open); k = (1.0 - open) * 4.0; }
+    A = uSlice >= 0 ? 0.94 : mix(0.08, 0.90, clamp(k, 0.0, 1.0)); col = min(col, vec3(1.0)) * A;
+  }
+  float far = smoothstep(0.02, 0.3, uExplode), body = (open < 0.5 ? 0.9 : 0.0) * max(far, uView == 0 ? 0.0 : 1.0); col = mix(col, vec3(0.03, 0.04, 0.05) * body, body); A = mix(A, 1.0, body);
+  vec2 e = min(u.xy, 1.0 - u.xy) * vec2(64.0, 40.0); float w = fwidth(wp.x) + fwidth(wp.z), line = (1.0 - smoothstep(0.05 + w * 0.4, 0.10 + w * 0.9, min(e.x, e.y))) * max(far, uSlice >= 0 ? 1.0 : 0.0) * 0.85, glass = 0.055 * far * (uSlice < 0 ? 1.0 : 0.0);
+  col += uLine * 0.35 * glass * (1.0 - A); A += glass * (1.0 - A); col = mix(col, uLine * line, line); A = mix(A, 1.0, line); o = vec4(col, A) * on;
+}`;
+
+const VS_ARROW = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D;
+layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; uniform mat4 uVP; uniform sampler3D tV, tS; uniform ivec2 uAN; uniform float uBig, uSolid, uInk; out vec3 tone;
+` + G_LIFT + `
+void main() {
+  int id = gl_InstanceID, i = id % uAN.x, j = (id / uAN.x) % uAN.y, k = uSlice >= 0 ? uSlice : id / (uAN.x * uAN.y); vec3 u = vec3((float(i) + 0.5) / float(uAN.x), (float(j) + 0.5) / float(uAN.y), (float(k) + 0.5) / uGrid.z), q = u * uGrid;
+  vec3 v = textureLod(tV, (q + 0.5) / (uGrid + 1.0), 0.0).xzy; float s = length(v), open = mix(1.0, texelFetch(tS, ivec3(q), 0).a, uSolid), L = open < 0.5 || s < 0.12 ? 0.0 : clamp(0.35 + 0.24 * s, 0.35, 2.4) * uBig, w = clamp(0.55 + 0.12 * s, 0.55, 1.25) * uBig;
+  vec3 x = s > 1e-4 ? v / s : vec3(1.0, 0.0, 0.0), z = normalize(cross(x, abs(x.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0))), y = cross(z, x), c = vec3(u.x * 64.0 - 32.0, layerY(float(k)) + 0.12, u.y * 40.0 - 20.0), n = x * aN.x + y * aN.y + z * aN.z;
+  vec3 p = c + x * (aP.x - 0.5) * L + (y * aP.y + z * aP.z) * w; gl_Position = L > 0.0 ? uVP * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0); float h = clamp(s / 9.0, 0.0, 1.0); tone = mix(mix(vec3(0.10, 0.32, 0.42), vec3(0.16, 0.74, 0.86), smoothstep(0.0, 0.4, h)), vec3(1.0, 0.46, 0.10), smoothstep(0.35, 1.0, h)) * (0.72 + 0.28 * n.y) * uInk;
+}`;
+const FS_FLAT = `#version 300 es
+precision highp float; in vec3 tone; out vec4 o; void main() { o = vec4(tone, 1.0); }`;
+
+// 体素：直接从求解器的开度贴图读回来的障碍格
+const VS_VOXEL = `#version 300 es
+precision highp float; precision highp int; layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN; layout(location = 4) in vec4 aI; uniform mat4 uVP; out vec3 vN, vL; flat out float open;
+` + G_LIFT + `
+void main() { float h = 64.0 / uGrid.x, dz = 16.0 / uGrid.z; vec3 s = vec3(h, dz, h) * (1.0 - uGap), c = vec3(aI.x * h - 32.0 + 0.5 * h, layerY(aI.z), aI.y * h - 20.0 + 0.5 * h); vL = (aP + 0.5) * s; vN = aN; open = aI.w; gl_Position = uSlice >= 0 && int(aI.z + 0.5) != uSlice ? vec4(2.0, 2.0, 2.0, 1.0) : uVP * vec4(c + aP * s, 1.0); }`;
+const FS_VOXEL = `#version 300 es
+precision highp float; in vec3 vN, vL; flat in float open; out vec4 o; uniform vec3 uGrid; uniform float uAlpha;
+void main() {
+  vec3 s = vec3(64.0 / uGrid.x, 16.0 / uGrid.z, 64.0 / uGrid.x), d = min(vL, s - vL), n = abs(vN); vec2 e = n.x > 0.5 ? d.yz : n.y > 0.5 ? d.xz : d.xy; float w = 0.018, a = fwidth(vL.x) + fwidth(vL.y) + fwidth(vL.z), l = (1.0 - smoothstep(w, w + a, min(e.x, e.y))) * smoothstep(0.16, 0.05, a);
+  vec3 c = open < 0.5 ? vec3(0.055, 0.36, 0.46) : vec3(0.90, 0.46, 0.13); c *= 0.66 + 0.34 * vN.y + 0.16 * vN.x; float al = (open < 0.5 ? 0.90 : 0.34) * uAlpha; o = vec4(mix(c, vec3(0.75, 0.96, 1.0), l * 0.7) * mix(al, 1.0, l * 0.6), mix(al, 1.0, l * 0.6));
+}`;
+
+// ---------- 合成 ----------
+const FS_COPY = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D tF, tDepth; uniform vec2 uFull, uLow; uniform int uUp; out vec4 o;
+// 低分辨率烟雾放大：四个邻近采样里挑深度最接近的，避免烟从柱子边缘漏出来
+void main() {
+  if (uUp == 0) { o = texelFetch(tF, ivec2(gl_FragCoord.xy), 0); return; }
+  vec2 uv = gl_FragCoord.xy / uFull; float z = texelFetch(tDepth, ivec2(gl_FragCoord.xy), 0).r; vec2 b = uv * uLow - 0.5, i = floor(b), f = b - i; vec4 s = vec4(0.0); float w = 0.0;
+  for (int m = 0; m < 4; m++) { vec2 k = vec2(m & 1, m >> 1), c = clamp(i + k, vec2(0.0), uLow - 1.0); float d = textureLod(tDepth, (c + 0.5) / uLow, 0.0).r, g = (k.x > 0.5 ? f.x : 1.0 - f.x) * (k.y > 0.5 ? f.y : 1.0 - f.y) / (1e-4 + abs(d - z)) + 1e-5; s += texelFetch(tF, ivec2(c), 0) * g; w += g; }
+  o = s / w;
+}`;
+const FS_DOWN = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D t; uniform vec2 uPx; uniform float uCut; out vec4 o;
+void main() { vec2 uv = gl_FragCoord.xy * uPx * 2.0; vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { vec2 d = vec2(i & 1, i >> 1) * 2.0 - 1.0; vec3 c = min(textureLod(t, uv + d * uPx, 0.0).rgb, vec3(24.0)); if (uCut > 0.0) { float l = max(c.r, max(c.g, c.b)); c *= max(l - uCut, 0.0) / max(l, 1e-3) / (1.0 + l * 0.12); } s += c; } o = vec4(s * 0.25, 1.0); }`;
+const FS_UP = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D t; uniform vec2 uPx, uOut; uniform float uK; out vec4 o;
+void main() { vec2 uv = gl_FragCoord.xy / uOut; vec3 s = textureLod(t, uv, 0.0).rgb * 4.0; for (int i = 0; i < 4; i++) { vec2 d = vec2(i & 1, i >> 1) * 2.0 - 1.0; s += textureLod(t, uv + d * uPx, 0.0).rgb + textureLod(t, uv + vec2(i < 2 ? d.x * 1.4 : 0.0, i < 2 ? 0.0 : d.x * 1.4) * uPx, 0.0).rgb * 2.0; } o = vec4(s / 16.0 * uK, 1.0); }`;
+const FS_POST = `#version 300 es
+precision highp float; precision highp sampler2D; uniform sampler2D t, tB; uniform vec2 uRes; uniform float uExp, uTime, uVig; out vec4 o;
+vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes, c = uv - 0.5; vec3 x = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb + textureLod(tB, uv, 0.0).rgb; x = aces(x * uExp); x = mix(x * 12.92, 1.055 * pow(max(x, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x));
+  x *= 1.0 - uVig * dot(c, c); x += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; o = vec4(x, 1.0);
+}`;
+const VS_SKY = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.99999, 1.0); }`;
+const FS_SKY = `#version 300 es
+precision highp float; uniform mat4 uInv; uniform vec2 uRes; uniform vec3 uBg, uTop; out vec4 o;
+void main() { vec2 nd = gl_FragCoord.xy / uRes * 2.0 - 1.0; vec4 a = uInv * vec4(nd, -1.0, 1.0), b = uInv * vec4(nd, 1.0, 1.0); float y = normalize(b.xyz / b.w - a.xyz / a.w).y; o = vec4(mix(uBg, uTop, smoothstep(0.0, 0.42, y)), 1.0); }`;
+
+function buildRenderPrograms() {
+  PROG.scene = program(VS_SCENE, FS_SCENE); PROG.shadow = program(VS_SCENE, FS_SHADOW); PROG.grass = program(VS_GRASS, FS_SCENE); PROG.march = program(VS_FULL, FS_MARCH); PROG.sheet = program(VS_SHEET, FS_SHEET);
+  PROG.arrow = program(VS_ARROW, FS_FLAT); PROG.voxel = program(VS_VOXEL, FS_VOXEL); PROG.copy = program(VS_FULL, FS_COPY); PROG.down = program(VS_FULL, FS_DOWN); PROG.up = program(VS_FULL, FS_UP); PROG.post = program(VS_FULL, FS_POST); PROG.sky = program(VS_SKY, FS_SKY);
+}
+// ============================================================================
+// 五、场景：八个预设的几何、发射源、光照；网格生成；角色、直升机、可燃物
+// ============================================================================
+const TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), lerp = (a, b, t) => a + (b - a) * t;
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const sunDir = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a)]; };
+const mul = (c, k) => c.map(v => v * k);
+
+// 障碍。t：0 盒、1 圆柱、2 椭球；look 决定外观
+const Block = (x, z, sx, sz, h, look = 1, col = [0.52, 0.50, 0.46], y0 = 0, yaw = 0) => ({ t: 0, c: [x, y0 + h / 2, z], h: [sx / 2, h / 2, sz / 2], yaw, k: 1, look, col });
+const Pillar = (x, z, r, y1, y0 = 0, col = [0.55, 0.53, 0.49]) => ({ t: 1, c: [x, (y0 + y1) / 2, z], h: [r, (y1 - y0) / 2, r], k: 1, look: 9, col });
+const Rock = (x, z, r, y = r * 0.45, ry = r * 0.85, rz = r * 0.9) => ({ t: 2, c: [x, y, z], h: [r, ry, rz], k: 1, look: 5, col: [0.27, 0.26, 0.24] });
+const Arch = (x, z, w, h, H, th, pl = 1.5) => { const o = (w + pl) / 2, c = [0.55, 0.53, 0.49]; return [Block(x, z - o, th, pl, H, 1, c), Block(x, z + o, th, pl, H, 1, c), Block(x, z, th, w, H - h, 1, c, h)]; };
+
+/** 发射源默认值；r1 / life / fade 给一次性源用，period / on 给间歇喷射用 */
+const Em = o => Object.assign({ x: 0, y: 0, z: 0, r: 1, r1: null, ry: null, T: 0, F: 0, K: 0, D: 0, W: 0, V: 0, A: 0, B: 0, vx: 0, vy: 0, vz: 0, pull: 0, rad: 0, exp: 0, grain: 0.35, life: 0, delay: 0, fade: 0, period: 0, on: 0, age: 0, moves: false, tag: '' }, o);
+
+const LIGHTS = {
+  noon: { sun: sunDir(150, 58), sunC: [1.0, 0.95, 0.86], k: 1.75, sky: [0.42, 0.52, 0.66], ks: 1.05, bg: [0.36, 0.40, 0.45], top: [0.26, 0.38, 0.55] },
+  overcast: { sun: sunDir(120, 64), sunC: [0.80, 0.84, 0.88], k: 0.95, sky: [0.50, 0.55, 0.60], ks: 1.0, bg: [0.40, 0.44, 0.47], top: [0.38, 0.42, 0.46] },
+  afternoon: { sun: sunDir(205, 42), sunC: [1.0, 0.88, 0.70], k: 1.95, sky: [0.40, 0.48, 0.58], ks: 0.95, bg: [0.62, 0.52, 0.39], top: [0.40, 0.50, 0.62] },
+  dusk: { sun: sunDir(200, 17), sunC: [1.0, 0.58, 0.32], k: 0.75, sky: [0.22, 0.24, 0.36], ks: 0.62, bg: [0.060, 0.058, 0.080], top: [0.10, 0.09, 0.15] },
+  night: { sun: sunDir(140, 48), sunC: [0.52, 0.62, 0.90], k: 0.20, sky: [0.05, 0.06, 0.10], ks: 1.15, bg: [0.012, 0.015, 0.026], top: [0.010, 0.014, 0.030] },
+  dawn: { sun: sunDir(60, 32), sunC: [1.0, 0.80, 0.66], k: 1.25, sky: [0.34, 0.42, 0.56], ks: 0.72, bg: [0.15, 0.18, 0.22], top: [0.30, 0.34, 0.42] },
+  side: { sun: sunDir(90, 26), sunC: [0.70, 0.78, 1.0], k: 0.95, sky: [0.07, 0.08, 0.13], ks: 1.5, bg: [0.020, 0.024, 0.040], top: [0.018, 0.022, 0.045] },
+  studio: { sun: sunDir(140, 55), sunC: [0.95, 0.97, 1.0], k: 1.15, sky: [0.42, 0.45, 0.48], ks: 0.85, bg: [0.20, 0.225, 0.25], top: [0.20, 0.225, 0.25] },
+};
+const CYAN = [0.10, 0.55, 0.75], AMBER = [0.90, 0.38, 0.10];
+const ring = (n, r, off, f) => Array.from({ length: n }, (_, i) => { const a = (i + off) * TAU / n; return f(Math.cos(a) * r, Math.sin(a) * r, a); });
+
+const PRESETS = [
+  { id: 1, name: '墙柱绕流与翻墙', see: '橙烟撞墙上卷、翻过墙顶，青烟在石柱后甩出左右交替的涡。关掉固体阻挡，两股烟会直接穿过去。',
+    cam: { ortho: true, yaw: 25, pitch: 38, dist: 32.5, at: [-7.4, 3.6, -0.6] }, light: 'noon', ground: 20, wind: [6, 0], fade: [0, 0], n: 20,
+    solids: [Block(-10.33, 7, 1.2, 10, 5, 1, [0.50, 0.27, 0.18]), Pillar(-8, -8, 1.6, 14), Block(8, -9, 3, 3, 3), ...Arch(6, 7, 4, 5, 8, 2)],
+    em: [...[-10, -8, -6].flatMap(z => [1.5, 5, 9].map(y => Em({ x: -26, y, z, r: 0.9, A: 1.12, vx: 6, pull: 6 }))), ...[4, 7, 10].map(z => Em({ x: -24, y: 1.5, z, r: 1.26, B: 1.4, vx: 6, pull: 6, grain: 0 }))],
+    racks: [...[-10, -8, -6].map(z => [-26.9, z, [1.5, 5, 9], 0]), ...[4, 7, 10].map(z => [-25.2, z, [1.5], 1])],
+    hero: [-16, 0, 13], blast: [-16, 3, 7], ignite: [-16, 1.2, 0], warm: 420, sens: { label: '墙后近地浓度', ch: 'B', pts: [[-7.6, 1.2, 5, 0.8], [-7.6, 1.2, 7, 0.8], [-7.6, 1.2, 9, 0.8]] } },
+  { id: 2, name: '角色穿行浓雾', see: '跑过的地方雾被撕开一条清晰通道，两侧再慢慢向内翻卷。青色边框是持续侧风区，走进去会被推偏。',
+    cam: { ortho: false, yaw: 20, pitch: 46, dist: 25, at: [-12, 1, 0], follow: true }, light: 'overcast', ground: 21, grass: [66, 44, 0.55, 26000], tone: [0.16, 0.24, 0.07], wind: [0.5, 0], fV: 0.02, ext: 0.95, n: 20,
+    solids: [Rock(-14, 6, 2.6), Rock(-3, -8, 2.2), Rock(9, -4, 1.6), Rock(18, 7, 2.4)],
+    fills: [{ lo: [-32, 0, -20], hi: [32, 3.2, 20], T: -0.25, V: 0.62 }], prm: { diff: 0.2, turb: 0.55 },
+    em: [-1, 1].flatMap(a => [-1, 1].map(b => Em({ x: a * 27, y: 1.4, z: b * 15, r: 3.4, ry: 1.6, V: 0.55, T: -0.25, grain: 0.6 }))),
+    gust: { lo: [8, 0, 4], hi: [14, 5, 12], v: [0, -14] }, hero: [-20, 0, 0], blast: [0, 2, 0], ignite: [-8, 1.2, 5], demo: 'run', warm: 40, sens: { label: '角色身后雾浓度', ch: 'V', hero: true } },
+  { id: 3, name: '密林旋翼下洗', see: '下洗气流砸到地面向外铺开，从树干之间卷出沙流；冠层挡住上升的沙，冠上仍然干净。WASD 平移，R / F 升降。',
+    cam: { ortho: true, yaw: 30, pitch: 42, dist: 32, at: [0, 3, 0] }, light: 'afternoon', ground: 22, grass: [60, 38, 0.5, 5200], tone: [0.42, 0.40, 0.16], wind: [0, 0], ext: 1.7, n: 20, sand: 1, rotor: [0, 13.2, 0], downwash: 15,
+    trees: [[-9, -6], [-7, 5], [-1, -10], [2, 8], [8, -7], [9, 4], [15, -1], [-15, 0], [-13, 11]], solids: [Block(0, -4, 3, 2.4, 2, 6.5, [0.16, 0.20, 0.13])], flags: [[5, 1, 4, [0.80, 0.22, 0.10]], [-4, -2, 4, [0.10, 0.45, 0.62]]],
+    colA: [0.65, 0.48, 0.30], colB: [0.70, 0.60, 0.45], heli: true, blast: [5, 2, 5], ignite: [-7, 6, 5], warm: 300, sens: { label: '地面径向风速', unit: 'm/s', ch: 'radial', pts: [[5.5, 0.8, 0, 0.5], [-5.5, 0.8, 0, 0.5], [0, 0.8, 5.5, 0.5], [-3.89, 0.8, -3.89, 0.5]] } },
+  { id: 4, name: '森林火与水雾', see: '点着一棵后，火顺风一棵接一棵往下传。右键用水雾扫过去：水吸热变成白汽，树熄灭。',
+    cam: { ortho: true, yaw: 28, pitch: 36, dist: 31, at: [-3.5, 3.6, 0.5] }, light: 'dusk', ground: 21, grass: [70, 46, 0.5, 24000], tone: [0.15, 0.17, 0.05], wind: [5, 0], bT: 6.0, cool: 0.52, n: 20,
+    trees: [-18, -12.5, -7, -1.5, 4, 9.5].flatMap((x, i) => [-1, 1].map(s => [x, s * 3.2 + (i % 2 ? 0 : 1.5)])),
+    props: [...[[-9.8, 0.6], [-8.4, -0.4], [-4.4, 1.2], [-3.6, -1.2], [1.2, 0.4], [5.8, 0.6]].map(([x, z]) => ['crate', x, z, 1.2, x * 0.3]), ...[[-5.6, -0.2], [0.2, -1.4], [3.0, -0.6]].map(([x, z]) => ['barrel', x, z, 0.9, 0])],
+    monitors: [[-8, 3.4, 8.5], [-1, 3.4, 8]], hero: [-16, 0, 11], blast: [-7, 2, 0], ignite: [-12.5, 6.5, 3.2], demo: 'fire', warm: 20, sens: { label: '正在燃烧', unit: '处', ch: 'burn' } },
+  { id: 5, name: '火焰龙卷', see: '火柱被旋转气流拧紧直通域顶，外圈焦烟沿螺旋卷入。地面和石墩的橙光来自真实温度场，不是固定灯。',
+    cam: { ortho: false, yaw: 30, pitch: 18, dist: 34, at: [0, 6.5, 0] }, light: 'night', ground: 25, fire: 4.3, fireK: 2.6, wind: [0, 0], detail: 1.7, tornado: true, n: 20,
+    solids: [Pillar(-9, -7, 0.8, 5), Pillar(9, -7, 0.8, 3.2), Pillar(-9, 7, 0.8, 2), Pillar(9, 7, 0.8, 4)], props: ring(6, 4.4, 0.25, (x, z) => ['barrel', x, z, 0.9, 0]),
+    em: [...ring(6, 1.5, 0, (x, z) => Em({ x, y: 0.9, z, r: 0.9, T: 2.4, F: 1.6, grain: 0.5 })), ...ring(8, 6.5, 0.5, (x, z) => Em({ x, y: 1.0, z, r: 1.4, K: 0.98, grain: 0.6 }))],
+    hero: [-14, 0, 12], blast: [0, 2, 0], ignite: [4.4, 1, 0], warm: 240, sens: { label: '6 m 高切向风速', unit: 'm/s', ch: 'spin', pts: ring(8, 1.8, 0, (x, z) => [x, 6, z, 0.3]) } },
+  { id: 6, name: '低温重雾漫溢', see: '比空气重的冷雾像水一样漫下四级台阶，绕开石头，最后灌满两块平台之间的沟。',
+    cam: { ortho: true, yaw: 32, pitch: 34, dist: 33, at: [-3.5, 2.6, 0] }, light: 'dawn', ground: 21, grass: [70, 46, 0.42, 16000], tone: [0.085, 0.115, 0.055], wind: [0, 0], ext: 1.9, bA: -5.5, bB: -6.5, fade: [0.06, 0.06], n: 20,
+    solids: [Block(-21, 0, 14, 18, 7), Block(14, 9, 28, 12, 1.6), Block(14, -9, 28, 12, 1.6), ...[0, 1, 2, 3].map(i => Block(-13 + 2 * i, 0, 2, 16, 5.2 - 1.3 * i)), Rock(-3.2, -3.6, 1.5, 0.6, 1.3, 1.4), Rock(-2.4, 4.2, 1.7, 0.6, 1.4, 1.5), Rock(9, 0.6, 1.2, 0.4, 1.1, 1.1)],
+    em: [Em({ x: -14, y: 8, z: -4, r: 2.52, ry: 1.54, A: 1.96, T: -0.1, vx: 7, pull: 5, period: 10, on: 5 }), Em({ x: -14, y: 8, z: 4, r: 2.52, ry: 1.54, B: 1.96, T: -0.1, vx: 7, pull: 5, period: 10, on: 5 })], vents: [[-16.6, 8, -4, 1.25, 0], [-16.6, 8, 4, 1.25, 1]],
+    colA: [0.42, 0.72, 0.90], colB: [0.22, 0.66, 0.34], hero: [-4, 0, 14], blast: [4, 1.5, 0], ignite: [-4, 1, 0], warm: 420, sens: { label: '沟底雾浓度', ch: 'AB', pts: [[3, 0.7, 0, 0.6], [6, 0.7, -0.6, 0.6], [12, 0.7, 0, 0.6]] } },
+  { id: 7, name: '对撞与爆轰', see: '两股喷流正面相撞，撞出向外翻的双色环。按 G 引爆：冲击把前面的烟墙炸开一个洞，烟再慢慢合拢。',
+    cam: { ortho: false, yaw: 15, pitch: 24, dist: 34, at: [0, 5, 2] }, light: 'side', ground: 23, fire: 3.6, wind: [0, 0], fade: [0.25, 0.25], fV: 0.02, n: 20,
+    solids: [Pillar(-19, 0, 1.2, 4), Pillar(19, 0, 1.2, 4)], fills: [{ lo: [-3, 0, 6], hi: [3, 12, 9], V: 0.7 }],
+    em: [...[-1, 1].map(s => Em({ x: s * 17, y: 6, z: 0, vx: -s * 12, r: 2.24, pull: 14, T: 0.35, A: s < 0 ? 1.68 : 0, B: s > 0 ? 1.68 : 0, period: 1.2, on: 0.35, grain: 0.3 })), ...[0, 1, 2, 3].map(i => Em({ x: i % 2 ? 1.5 : -1.5, y: 0.9, z: i < 2 ? 6.8 : 8.2, r: 1.5, ry: 0.9, V: 0.6, T: 0.12, grain: 0.5 }))], vents: [[-18.6, 6, 0, 1.7, 0], [18.6, 6, 0, 1.7, 1]],
+    colA: [0.10, 0.72, 0.78], colB: [0.88, 0.12, 0.30], hero: [-10, 0, 13], blast: [0, 5, 7.5], ignite: [0, 1, 7.5], demo: 'blast', warm: 60, sens: { label: '烟墙浓度', ch: 'V', pts: [[0, 5, 7.5, 1], [1.8, 5, 7.5, 0.8], [-1.8, 5, 7.5, 0.8], [0, 6.9, 7.5, 0.8]] } },
+  { id: 8, name: '切片透视实验室', see: '把求解器的每一层拉开看：青色是被判为实心的格子，橙色是半开的格子，箭头是那一层真实的流速。',
+    cam: { ortho: true, yaw: 30, pitch: 32, dist: 50, at: [0, 17, 0] }, light: 'studio', ground: 24, wind: [4, 0], n: 10, mode: 2, voxels: true,
+    solids: [Pillar(-8, -9, 1.5, 12), Block(-8, 3, 1.2, 8, 4), Block(9, -8, 2, 6, 3.6), Block(11, -8, 2, 6, 2.4), Block(13, -8, 2, 6, 1.2)], trees: [[7, 6]],
+    em: [Em({ x: -14, y: 1.2, z: 11, r: 1.1, T: 2.0, F: 1.2, K: 0.3, grain: 0.5 }), Em({ x: -15, y: 2, z: 3, r: 1.3, V: 0.9, T: -0.4, vx: 4, pull: 3 }), Em({ x: -22, y: 5, z: -9, r: 1.1, A: 1, vx: 4, pull: 5 })], racks: [[-22.9, -9, [5], 0], [-16.0, 3, [2], 2]],
+    hero: [0, 0, 14], blast: [-2, 3, 3], ignite: [-14, 1.2, 11], warm: 300, sens: { label: '柱后流速', unit: 'm/s', ch: 'speed', pts: [[-4, 5, -9, 0.6]] } },
+];
+
+const TREE = { trunk: 0.45, th: 5.5, cy: 8, r: [3.2, 3.0, 3.2], k: 0.72 };
+/** 求解器要的全部静态障碍：树干几乎实心，树冠留 28% 开度透风 */
+function solidsOf(P) {
+  const o = [...(P.solids || [])]; for (const [x, z] of P.trees || []) o.push({ t: 1, c: [x, TREE.th / 2, z], h: [TREE.trunk, TREE.th / 2, TREE.trunk], k: 1 }, { t: 2, c: [x, TREE.cy, z], h: TREE.r, k: TREE.k });
+  for (const [kind, x, z, s, yaw] of P.props || []) o.push(kind === 'crate' ? { t: 0, c: [x, s / 2, z], h: [s / 2, s / 2, s / 2], yaw, k: 1 } : { t: 1, c: [x, s * 0.65, z], h: [s / 2, s * 0.65, s / 2], k: 1 }); return o;
+}
+
+// ---------- 网格 ----------
+class Mesh {
+  constructor() { this.v = []; }
+  vert(p, n, c, m, e = [0, 0, 0, 0]) { this.v.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], m, e[0], e[1], e[2], e[3]); }
+  quad(a, b, c, d, n, col, m, uv = true) { const E = uv ? [[0, 0, 0, 0], [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0]] : Array(4).fill([0, 0, 0, 0]), P = [a, b, c, d]; for (const i of [0, 1, 2, 0, 2, 3]) this.vert(P[i], n, col, m, E[i]); }
+  box(c, h, col, m, yaw = 0) {
+    const C = Math.cos(yaw), S = Math.sin(yaw), R = (x, y, z) => [C * x - S * z, y, S * x + C * z], P = (x, y, z) => { const q = R(x * h[0], y * h[1], z * h[2]); return [c[0] + q[0], c[1] + q[1], c[2] + q[2]]; };
+    for (const [n, a, b] of [[[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[-1, 0, 0], [0, 0, -1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, 1]], [[0, -1, 0], [1, 0, 0], [0, 0, -1]], [[0, 0, 1], [-1, 0, 0], [0, 1, 0]], [[0, 0, -1], [1, 0, 0], [0, 1, 0]]]) { const q = (s, t) => P(n[0] + a[0] * s + b[0] * t, n[1] + a[1] * s + b[1] * t, n[2] + a[2] * s + b[2] * t); this.quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), R(...n), col, m); }
+    return this;
+  }
+  /** 沿 dir 方向的圆台，默认竖直 */
+  cyl(c0, c1, r0, r1, col, m, seg = 20, caps = true, capCol = null) {
+    const d = [c1[0] - c0[0], c1[1] - c0[1], c1[2] - c0[2]], L = Math.hypot(...d), y = d.map(v => v / L), t = Math.abs(y[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], x = norm(cross(t, y)), z = cross(y, x), at = (c, r, a) => [0, 1, 2].map(i => c[i] + (x[i] * Math.cos(a) + z[i] * Math.sin(a)) * r), nn = a => { const k = (r0 - r1) / L; return norm([0, 1, 2].map(i => x[i] * Math.cos(a) + z[i] * Math.sin(a) + y[i] * k)); };
+    for (let i = 0; i < seg; i++) {
+      const a = i * TAU / seg, b = (i + 1) * TAU / seg, A = at(c0, r0, a), B = at(c0, r0, b), C = at(c1, r1, b), D = at(c1, r1, a), na = nn(a), nb = nn(b), ua = a * r0, ub = b * r0;
+      for (const [p, n, u, v] of [[A, na, ua, 0], [B, nb, ub, 0], [C, nb, ub, L], [A, na, ua, 0], [C, nb, ub, L], [D, na, ua, L]]) this.vert(p, n, col, m, [u, v, 0, 0]);
+      if (caps) { const k = capCol || col, up = y, dn = y.map(v => -v); for (const p of [c1, D, C]) this.vert(p, up, k, capCol ? 7 : m === 9 ? 1 : m, [0, 0, 0, 0]); for (const p of [c0, B, A]) this.vert(p, dn, col, m === 9 ? 1 : m, [0, 0, 0, 0]); }
+    }
+    return this;
+  }
+  ball(c, r, col, m, nu = 20, nv = 12, wob = 0) {
+    const at = (u, v) => { const a = u * TAU / nu, b = v * Math.PI / nv, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)], k = 1 + wob * (Math.sin(n[0] * 5.1 + c[0]) * Math.sin(n[1] * 4.3 + 1.7) * Math.sin(n[2] * 4.7 + c[2]) + 0.4 * Math.sin(n[0] * 11 + n[2] * 9)); return [[c[0] + n[0] * r[0] * k, c[1] + n[1] * r[1] * k, c[2] + n[2] * r[2] * k], norm([n[0] / r[0], n[1] / r[1], n[2] / r[2]])]; };
+    for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { const A = at(u, v), B = at(u + 1, v), C = at(u + 1, v + 1), D = at(u, v + 1); for (const q of [A, B, C, A, C, D]) this.vert(q[0], q[1], col, m); } return this;
+  }
+  tree(x, z, own, R) {
+    const o = own * 64, bark = [0.20, 0.13, 0.085]; this.cyl([x, 0, z], [x, 5.6, z], 0.52, 0.30, bark, 2 + o, 10, false); for (let i = 0; i < 5; i++) { const a = i * TAU / 5 + R() * 0.6; this.cyl([x + Math.cos(a) * 0.35, 0.35, z + Math.sin(a) * 0.35], [x + Math.cos(a) * 1.0, -0.1, z + Math.sin(a) * 1.0], 0.20, 0.06, bark, 2 + o, 5, false); }
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + R() * 0.5, y = 4.6 + R() * 1.2; this.cyl([x, y, z], [x + Math.cos(a) * 1.9, y + 2.2 + R(), z + Math.sin(a) * 1.9], 0.17, 0.05, bark, 2 + o, 5, false); }
+    this.ball([x, TREE.cy, z], [2.3, 2.1, 2.3], [0.028, 0.050, 0.016], 0 + o, 12, 8, 0.12);
+    // 树冠：几个小球团上铺叶片卡，法线取球团朝外，受光柔和
+    const lobes = [[0, 0.9, 0, 2.2]]; for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + R() * 0.5, h = i % 2 ? 0.55 : -0.75; lobes.push([Math.cos(a) * 1.75, h, Math.sin(a) * 1.75, 1.35 + R() * 0.25]); }
+    for (const [lx, ly, lz, lr] of lobes) for (let i = 0, n = Math.round(30 * lr); i < n; i++) {
+      const cy = 1 - 2 * (i + 0.5) / n, a = i * 2.39996 + R() * 0.5, s = Math.sqrt(1 - cy * cy), d = [Math.cos(a) * s, cy, Math.sin(a) * s]; if (d[1] < -0.75) continue;
+      const p = [x + lx + d[0] * lr * 0.95, TREE.cy + ly + d[1] * lr * 0.88, z + lz + d[2] * lr * 0.95], q = [p[0] - x, p[1] - TREE.cy, p[2] - z], out = norm([d[0] + q[0] * 0.25, d[1] + q[1] * 0.25 + 0.15, d[2] + q[2] * 0.25]);
+      const f = norm([out[0] + (R() - 0.5) * 0.9, out[1] + (R() - 0.5) * 0.9, out[2] + (R() - 0.5) * 0.9]), t = norm(cross(f, Math.abs(f[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0])), b = cross(f, t), sz = 0.62 + R() * 0.30, seed = R(), g = 0.75 + R() * 0.5, dep = clamp(0.55 + 0.45 * (q[1] + 2.4) / 4.6, 0.4, 1), col = [0.115 * g * dep, 0.205 * g * dep, 0.040 * g * dep];
+      const P = (u, v) => [0, 1, 2].map(k => p[k] + (t[k] * u + b[k] * v) * sz); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) this.vert(P(u, v), out, col, 4 + o, [(u + 1) / 2, (v + 1) / 2, 1, seed]);
+    }
+    return this;
+  }
+  flag(x, z, h, col, own) { this.cyl([x, 0, z], [x, h + 0.15, z], 0.05, 0.035, [0.55, 0.57, 0.6], 3, 8); const L = 1.7, H = 0.95, nx = 14, ny = 4; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) this.vert([x, h, z], [0, 0, 1], (j + b > 1.2 && j + b < 2.8) ? [0.86, 0.84, 0.78] : col, 6 + own * 64, [(i + a) / nx, (j + b) / ny * H, 0, L]); return this; }
+}
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); }, dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+function upload(mesh, old) {
+  const o = old || { vao: gl.createVertexArray(), buf: gl.createBuffer() }, d = new Float32Array(mesh.v); gl.bindVertexArray(o.vao); gl.bindBuffer(gl.ARRAY_BUFFER, o.buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+  [[3, 0], [3, 12], [4, 24], [4, 40]].forEach(([n, off], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 56, off); }); gl.bindVertexArray(null); o.n = d.length / 14; return o;
+}
+
+/** 按预设搭静态场景 */
+function buildScene(P) {
+  const m = new Mesh(), R = rng(P.id * 77 + 5), G = 130, steel = [0.42, 0.45, 0.48], rim = [mul(P.colA || CYAN, 1.0), mul(P.colB || AMBER, 1.0), [0.8, 0.85, 0.9]]; let own = 1; const owners = [{}];
+  m.quad([-G, 0, G], [G, 0, G], [G, 0, -G], [-G, 0, -G], [0, 1, 0], [1, 1, 1], P.ground);
+  for (const s of P.solids || []) {
+    if (s.look === 6.5) { const [w, h, d] = s.h, [x, , z] = s.c, c = s.col, y = h * 2, e = 0.55; for (const k of [-1, 1]) { m.quad([x - w, 0, z + k * d], [x + w, 0, z + k * d], [x + w, y, z + k * 0.05], [x - w, y, z + k * 0.05], norm([0, e, k]), c, 0, false); for (let i = 0; i < 3; i++) m.vert([[x + k * w, 0, z - d], [x + k * w, 0, z + d], [x + k * w, y, z]][i], [k, 0, 0], mul(c, 0.8), 0); } continue; }
+    if (s.t === 0) { m.box(s.c, s.h, s.col, s.look, s.yaw || 0); if (s.look === 1 && s.h[1] > 2 && s.c[1] - s.h[1] < 0.01 && s.h[0] < 1) m.box([s.c[0], s.h[1] * 2 + 0.09, s.c[2]], [s.h[0] + 0.12, 0.1, s.h[2] + 0.12], [0.60, 0.58, 0.54], 0); }
+    else if (s.t === 1) { const top = s.c[1] + s.h[1]; m.cyl([s.c[0], 0, s.c[2]], [s.c[0], top, s.c[2]], s.h[0], s.h[0], s.col, 9, 40); if (s.h[0] > 1 && top > 6) { m.cyl([s.c[0], 0, s.c[2]], [s.c[0], 0.5, s.c[2]], s.h[0] + 0.22, s.h[0] + 0.12, s.col, 0, 40); m.cyl([s.c[0], top - 0.45, s.c[2]], [s.c[0], top + 0.05, s.c[2]], s.h[0] + 0.10, s.h[0] + 0.20, s.col, 0, 40); } }
+    else m.ball(s.c, s.h, s.col, 5, 30, 18, 0.05);
+  }
+  for (const [x, z] of P.trees || []) { m.tree(x, z, own, R); owners.push({ kind: 'tree', p: [x, TREE.cy, z], r: 3.4, own: own++ }); }
+  for (const [kind, x, z, s, yaw] of P.props || []) { const o = own * 64; if (kind === 'crate') m.box([x, s / 2, z], [s / 2, s / 2, s / 2], [0.36, 0.23, 0.12], 11 + o, yaw); else { const c = [0.42, 0.09, 0.05], h = s * 1.3, r = s / 2; m.cyl([x, 0, z], [x, h, z], r, r, c, 3 + o, 18); for (const k of [0.02, 0.34, 0.66, 0.96]) m.cyl([x, h * k, z], [x, h * k + 0.05, z], r + 0.03, r + 0.03, [0.5, 0.2, 0.12], 3 + o, 18, false); } owners.push({ kind, p: [x, s * 0.7, z], r: 0.9, own: own++ }); }
+  for (const [x, z, h, c] of P.flags || []) { m.flag(x, z, h, c, own); owners.push({ kind: 'flag', p: [x, h - 0.4, z], r: 0.5, own: own++ }); }
+  for (const [x, z, ys, k] of P.racks || []) { m.cyl([x, 0, z], [x, Math.max(...ys) + 0.2, z], 0.09, 0.09, steel, 3, 8); m.box([x, 0.06, z], [0.5, 0.06, 0.5], steel, 3); for (const y of ys) { m.cyl([x - 0.35, y, z], [x + 0.65, y, z], 0.36, 0.42, steel, 3, 18); m.cyl([x + 0.65, y, z], [x + 0.80, y, z], 0.44, 0.44, rim[k], 0, 18, true, rim[k]); } }
+  for (const [x, y, z, r, k] of P.vents || []) { const s = x < 0 ? 1 : -1; m.cyl([x - s * 1.4, y, z], [x + s * 0.5, y, z], r * 0.86, r, steel, 3, 28); m.cyl([x + s * 0.5, y, z], [x + s * 0.8, y, z], r * 1.06, r * 1.06, rim[k], 0, 28, true, mul(rim[k], 0.35)); if (P.id === 6) m.box([x - s * 0.3, 7.35, z], [0.8, 0.4, 0.5], steel, 3); }
+  for (const [x, , z] of P.monitors || []) { for (let i = 0; i < 3; i++) { const a = i * TAU / 3; m.cyl([x + Math.cos(a) * 0.8, 0, z + Math.sin(a) * 0.8], [x, 2.6, z], 0.05, 0.05, steel, 3, 6); } m.cyl([x, 2.5, z], [x, 3.2, z], 0.12, 0.12, [0.55, 0.10, 0.06], 3, 10); }
+  if (P.gust) { const { lo, hi } = P.gust, c = [0.10, 0.60, 0.72]; for (const [a, b] of [[[lo[0], lo[2]], [hi[0], lo[2]]], [[hi[0], lo[2]], [hi[0], hi[2]]], [[hi[0], hi[2]], [lo[0], hi[2]]], [[lo[0], hi[2]], [lo[0], lo[2]]]]) m.cyl([a[0], 0.12, a[1]], [b[0], 0.12, b[1]], 0.06, 0.06, c, 7, 6); for (const [x, z] of [[lo[0], lo[2]], [hi[0], lo[2]], [lo[0], hi[2]], [hi[0], hi[2]]]) { m.cyl([x, 0, z], [x, 2.2, z], 0.06, 0.06, steel, 3, 8); m.ball([x, 2.3, z], [0.16, 0.16, 0.16], c, 7, 10, 6); } }
+  return { mesh: m, owners };
+}
+
+// 可动零件用的单位网格：盒、球、竖圆柱
+function buildParts() { const o = {}; for (const [k, f] of [['box', m => m.box([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 0)], ['ball', m => m.ball([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 0, 18, 12)], ['tube', m => m.cyl([0, -0.5, 0], [0, 0.5, 0], 0.5, 0.5, [1, 1, 1], 0, 16)], ['shine', m => m.ball([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 3, 24, 16)], ['steel', m => m.box([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 3)], ['disc', m => m.cyl([0, -0.01, 0], [0, 0.01, 0], 0.5, 0.5, [0.05, 0.05, 0.05], 8, 48)]]) { const m = new Mesh(); f(m); o[k] = upload(m); } return o; }
+
+// ---------- 矩阵（列主序） ----------
+const M4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; },
+  id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), tr: (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]), sc: (x, y, z) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
+  ry: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); }, rz: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); }, rx: a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+  look(e, t, u) { const z = norm([e[0] - t[0], e[1] - t[1], e[2] - t[2]]), x = norm(cross(u, z)), y = cross(z, x); return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot3(x, e), -dot3(y, e), -dot3(z, e), 1]); },
+  ortho: (w, h, n, f) => new Float32Array([2 / w, 0, 0, 0, 0, 2 / h, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]), persp: (fy, as, n, f) => { const t = 1 / Math.tan(fy / 2); return new Float32Array([t / as, 0, 0, 0, 0, t, 0, 0, 0, 0, -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0]); },
+  inv(m) {
+    const o = new Float32Array(16), [a, b, c, d, e, f, g, h, i, j, k, l, n, p, q, r] = m, A = a * f - b * e, B = a * g - c * e, C = a * h - d * e, D = b * g - c * f, E = b * h - d * f, F = c * h - d * g, G = i * p - j * n, H = i * q - k * n, I = i * r - l * n, J = j * q - k * p, K = j * r - l * p, L = k * r - l * q, t = 1 / (A * L - B * K + C * J + D * I - E * H + F * G);
+    o.set([(f * L - g * K + h * J) * t, (c * K - b * L - d * J) * t, (p * F - q * E + r * D) * t, (k * E - j * F - l * D) * t, (g * I - e * L - h * H) * t, (a * L - c * I + d * H) * t, (q * C - n * F - r * B) * t, (i * F - k * C + l * B) * t, (e * K - f * I + h * G) * t, (b * I - a * K - d * G) * t, (n * E - p * C + r * A) * t, (j * C - i * E - l * A) * t, (f * H - e * J - g * G) * t, (a * J - b * H + c * G) * t, (p * B - n * D - q * A) * t, (i * D - j * B + k * A) * t]); return o;
+  },
+  app(m, v) { const w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15]; return [0, 1, 2].map(i => (m[i] * v[0] + m[4 + i] * v[1] + m[8 + i] * v[2] + m[12 + i]) / w); },
+};
+
+// ---------- 射线拾取 ----------
+// 树冠透风，但光标点得中：落点往冠里收 0.9 m，水和火才能打在叶子上
+function rayHit(ro, rd, solids) {
+  let best = 1e9; if (rd[1] < -1e-5) best = -ro[1] / rd[1];
+  for (const s of solids) {
+    const leaf = s.k < 0.9 && s.t === 2; if (s.k < 0.9 && !leaf) continue; let o = [0, 1, 2].map(i => ro[i] - s.c[i]), d = rd; if (s.yaw) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw), r = v => [c * v[0] + n * v[2], v[1], -n * v[0] + c * v[2]]; o = r(o); d = r(d); } let t = 1e9;
+    if (s.t === 0) { let a = -1e9, b = 1e9; for (let i = 0; i < 3; i++) { const iv = 1 / (d[i] || 1e-9), p = (-s.h[i] - o[i]) * iv, q = (s.h[i] - o[i]) * iv; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q)); } if (a < b && a > 0) t = a; }
+    else if (s.t === 1) { const A = d[0] * d[0] + d[2] * d[2], B = o[0] * d[0] + o[2] * d[2], C = o[0] * o[0] + o[2] * o[2] - s.h[0] ** 2, D = B * B - A * C; if (D > 0 && A > 1e-9) { const q = (-B - Math.sqrt(D)) / A; if (q > 0 && Math.abs(o[1] + d[1] * q) < s.h[1]) t = q; } if (Math.abs(d[1]) > 1e-6) { const q = (s.h[1] - o[1]) / d[1], x = o[0] + d[0] * q, z = o[2] + d[2] * q; if (q > 0 && x * x + z * z < s.h[0] ** 2) t = Math.min(t, q); } }
+    else { const p = o.map((v, i) => v / s.h[i]), e = d.map((v, i) => v / s.h[i]), A = dot3(e, e), B = dot3(p, e), D = B * B - A * (dot3(p, p) - 1); if (D > 0) { const q = (-B - Math.sqrt(D)) / A; if (q > 0) t = q + (leaf ? 0.9 : 0); } }
+    best = Math.min(best, t);
+  }
+  return best < 400 ? [ro[0] + rd[0] * best, ro[1] + rd[1] * best, ro[2] + rd[2] * best] : null;
+}
+
+// ---------- 角色：走 4、跑 7、冲刺 14 m/s；身体推开流体，流体也推着身体 ----------
+class Hero {
+  constructor() { this.on = false; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.walk = [0, 0]; this.push = [0, 0]; this.face = 0; this.dash = 0; this.phase = 0; this.wind = [0, 0]; this.move = [0, 0]; this.run = false; }
+  spawn(p) { this.on = !!p; if (p) this.p = [...p]; this.v = [0, 0, 0]; this.walk = [0, 0]; this.push = [0, 0]; this.dash = 0; this.wind = [0, 0]; this.move = [0, 0]; }
+  step(dt, solids) {
+    if (!this.on) return; let [mx, mz] = this.move; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } if (l > 0.05) this.face = Math.atan2(mz, mx); const sp = this.dash > 0 ? 14 : this.run ? 7 : 4, tx = this.dash > 0 ? Math.cos(this.face) * sp : mx * sp, tz = this.dash > 0 ? Math.sin(this.face) * sp : mz * sp; this.dash -= dt;
+    let dx = tx - this.walk[0], dz = tz - this.walk[1]; const dl = Math.hypot(dx, dz), lim = (this.dash > 0 ? 400 : 60) * dt; if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } this.walk[0] += dx; this.walk[1] += dz;
+    const [ux, uz] = this.wind, us = Math.hypot(ux, uz); if (us >= 2) { const rx = ux - this.v[0], rz = uz - this.v[2], k = 0.055 * Math.hypot(rx, rz) * dt; this.push[0] += rx * k; this.push[1] += rz * k; } const fr = Math.exp(-10 * dt); this.push[0] *= fr; this.push[1] *= fr;
+    const f = [...this.p]; this.p[0] += (this.walk[0] + this.push[0]) * dt; this.p[2] += (this.walk[1] + this.push[1]) * dt; for (let i = 0; i < 3; i++) this.out(solids); this.p[0] = clamp(this.p[0], -30.5, 30.5); this.p[2] = clamp(this.p[2], -18.5, 18.5);
+    this.v = [(this.p[0] - f[0]) / dt, 0, (this.p[2] - f[2]) / dt]; const vl = Math.hypot(this.v[0], this.v[2]); if (vl > 18) { this.v[0] *= 18 / vl; this.v[2] *= 18 / vl; } this.phase += vl * dt * 1.9;
+  }
+  out(solids) {
+    const R = 0.65; for (const s of solids) {
+      if (s.k < 0.9 || s.c[1] - s.h[1] > 2.1 || s.c[1] + s.h[1] < 0.3) continue; let x = this.p[0] - s.c[0], z = this.p[2] - s.c[2];
+      if (s.t === 0) { const c = Math.cos(s.yaw || 0), n = Math.sin(s.yaw || 0), lx = c * x + n * z, lz = -n * x + c * z, qx = clamp(lx, -s.h[0], s.h[0]), qz = clamp(lz, -s.h[2], s.h[2]); let ox = lx - qx, oz = lz - qz, d = Math.hypot(ox, oz), nx = lx, nz = lz; if (d >= R) continue; if (d > 1e-5) { nx = qx + ox / d * R; nz = qz + oz / d * R; } else if (s.h[0] - Math.abs(lx) < s.h[2] - Math.abs(lz)) nx = Math.sign(lx || 1) * (s.h[0] + R); else nz = Math.sign(lz || 1) * (s.h[2] + R); this.p[0] = s.c[0] + c * nx - n * nz; this.p[2] = s.c[2] + n * nx + c * nz; }
+      else { const k = s.t === 1 ? 1 : Math.sqrt(Math.max(0, 1 - Math.min(1, ((1 - s.c[1]) / s.h[1]) ** 2))), r = Math.max(s.h[0], s.h[2]) * k + R, d = Math.hypot(x, z); if (d < r) { const q = d > 1e-5 ? r / d : 1; this.p[0] = s.c[0] + (d > 1e-5 ? x * q : r); this.p[2] = s.c[2] + z * q; } }
+    }
+  }
+}
+
+// ---------- 可燃物：受热到 1 起火，喷水熄灭并有 6 秒防复燃，22 秒烧尽 ----------
+class Burn {
+  constructor(o) { this.o = o; this.reset(); } reset() { this.s = 'idle'; this.heat = 0; this.wet = 0; this.fuel = 22; this.guard = 0; this.char = 0; }
+  get lit() { return this.s === 'burn'; } ignite() { if (this.s === 'idle') { this.s = 'burn'; this.heat = 1; } }
+  get power() { return !this.lit ? 0 : clamp((22 - this.fuel) / 0.8, 0.25, 1) * clamp(this.fuel / 4, 0.2, 1) * (1 - 0.7 * clamp(this.wet / 0.8, 0, 1)); }
+  step(dt, q, near) {
+    const W = q ? q.W : 0, T = q ? q.T : 0; this.wet = clamp(this.wet + (2.5 * W - 0.12 * this.wet) * dt, 0, 1.5);
+    if (this.s === 'idle') { this.heat = Math.max(0, this.heat + (4 * Math.max(T - 0.35, 0) + 0.06 * near - 0.25 * this.heat - 3 * W) * dt); if (this.heat >= 1) this.s = 'burn'; }
+    else if (this.lit) { this.fuel -= dt; this.char = Math.max(this.char, clamp((22 - this.fuel) / 14, 0, 1)); if (this.wet >= 0.8) { this.s = 'out'; this.guard = 6; this.heat = 0; } else if (this.fuel <= 0) { this.s = 'dead'; this.char = 1; } }
+    else if (this.s === 'out') { this.guard -= dt; if (this.guard <= 0) this.s = 'idle'; }
+  }
+  emit() { const p = this.power; if (p <= 0) return null; const [x, y, z] = this.o.p, k = this.o.kind, e = k === 'tree' ? { r: 2.0, T: 1.8, F: 1.3, K: 0.5, vy: 5, pull: 5, grain: 0.6 } : k === 'crate' ? { r: 0.9, T: 1.8, F: 1.0, K: 0.4, vy: 3.5, pull: 5, grain: 0.55 } : { r: 1.0, T: 2.2, F: 1.5, K: 0.7, vy: 5, pull: 6, grain: 0.5 }; return Em({ x, y, z, ...e, T: e.T * (0.55 + 0.45 * p), F: e.F * p, K: e.K * p }); }
+}
+// ============================================================================
+// 六、世界：把发射源、角色、直升机、可燃物、旗和画笔接到求解器上
+// ============================================================================
+const BRUSHES = [['smoke', '烟'], ['fire', '火'], ['dyeA', '青染料'], ['dyeB', '红染料'], ['fog', '重雾'], ['push', '推风'], ['blast', '爆轰']];
+const RUN_PATH = [[-9, 0], [3, 1.5], [10.5, 9], [2, 11.5], [-8, 10.5], [-9.5, 1], [-14, -3], [-9, -12], [4, -11.5], [4.5, -1.5], [-6, 0.5], [-20, 0]];
+
+class World {
+  constructor(sv) {
+    this.sv = sv; this.hero = new Hero(); sv.hero = this.hero; this.own = new Float32Array(MAX_OWN * 4); this.time = 0; this.shake = 0; this.solidOn = true;
+    this.prm = sv.prm = { wind: [0, 0], buoy: 1, vort: 1, turb: 1, diff: 1, diss: 1, cool: 1, rotor: 15, tornado: 1, dens: 1 }; this.input = { brush: 'smoke', r: 1.6, paint: null, pv: [0, 0, 0], water: null, move: [0, 0], run: false, lift: 0 };
+  }
+
+  load(id, layers, qi) {
+    const P = this.P = PRESETS[id - 1], L = LIGHTS[P.light], sv = this.sv; const b = buildScene(P); this.geo = upload(b.mesh, this.geo); this.owners = b.owners; this.solids = solidsOf(P);
+    this.burns = b.owners.filter(o => ['tree', 'crate', 'barrel'].includes(o.kind)).map(o => new Burn(o)); this.flags = b.owners.filter(o => o.kind === 'flag');
+    this.env = sv.env = { sun: L.sun, sunC: mul(L.sunC, L.k), skyC: mul(L.sky, L.ks), bg: L.bg, top: L.top, colA: P.colA || CYAN, colB: P.colB || AMBER, bA: P.bA || 0, bB: P.bB || 0, fA: P.fade ? P.fade[0] : 0.12, fB: P.fade ? P.fade[1] : 0.12, bT: P.bT || 4.6, fV: P.fV ?? 0.35, cool: P.cool || 1, rotor: [...(P.rotor || [0, 13, 0])], rotorOn: !!P.rotor, tornado: !!P.tornado, sand: P.sand || 0 };
+    Object.assign(this.prm, { wind: [...P.wind], buoy: 1, vort: 1, turb: 1, diff: 1, diss: 1, cool: 1, rotor: P.downwash || 15, tornado: 1, dens: 1 }, P.prm); this.ext = P.ext || 1.15; this.detail = P.detail || 1;
+    this.hero.spawn(P.heli ? null : P.hero); this.heli = P.heli ? { p: [...P.rotor], v: [0, 0, 0], a: 0 } : null; sv.solidOn = this.solidOn; sv.setGrid(layers || P.n, qi, false); sv.setSolids(this.solids); this.restart();
+  }
+  /** 只重置流场与动态状态，几何不变 */
+  restart() {
+    const sv = this.sv, P = this.P; sv.time = 0; sv.clear(P.fills); this.burns.forEach(b => b.reset()); this.shots = []; this.jets = []; this.time = 0; this.lastBlast = -99; this.demo = { t: 0, i: 0, s: 0 }; this.auto = !!P.demo && this.autoAllowed !== false; this.warm = P.warm || 0; this.sense = null; this.memo = this.memo && this.memo.id === P.id ? this.memo : { id: P.id, on: null, off: null }; this.since = 0; this.hold = null;
+    sv.lastF = (sv.frame || 0) + 1; sv.read.fill(0); this.hero.spawn(P.heli ? null : P.hero); if (this.heli) { this.heli.p = [...P.rotor]; this.heli.v = [0, 0, 0]; }
+  }
+  setSolid(on) { this.solidOn = this.sv.solidOn = on; this.sv.params(); this.sv.voxelize(); this.since = 0; }
+
+  blast(p) {
+    const y = Math.max(p[1], 1); this.shots.push(Em({ x: p[0], y, z: p[2], r: 1.5, r1: 4, life: 0.12, exp: 26, rad: 34, pull: 14, T: 3.2, F: 1.4, K: 0.4, grain: 0.35 }), Em({ x: p[0], y, z: p[2], r: 7, delay: 0.12, life: 0.25, rad: 18, pull: 14, fade: 1 })); this.shake = 1; this.lastBlast = this.time;
+    for (const b of this.burns) if (Math.hypot(b.o.p[0] - p[0], b.o.p[1] - y, b.o.p[2] - p[2]) < 4) b.ignite();
+  }
+
+  /** 探针排列：0–3 角色四周，之后依次是可燃物、旗、本预设的传感器 */
+  probes() {
+    const o = [], h = this.hero, [x, y, z] = h.on ? h.p : [0, 0, 0]; for (const [a, b] of [[1.3, 0], [-1.3, 0], [0, 1.3], [0, -1.3]]) o.push([x + a, y + 1.1, z + b, 0.5]);
+    for (const b of this.burns) o.push([...b.o.p, b.o.kind === 'tree' ? 2.4 : 0.9]); for (const f of this.flags) o.push([...f.p, 0.6]); this.sens0 = o.length; const s = this.P.sens; if (s.hero) o.push([x - Math.cos(h.face) * 3, 1.1, z - Math.sin(h.face) * 3, 0.7]); else for (const p of s.pts || []) o.push(p); return o;
+  }
+  readings() {
+    const sv = this.sv, s = this.P.sens; let v = 0; if (s.ch === 'burn') v = this.burns.filter(b => b.lit).length;
+    else { const n = s.hero ? 1 : (s.pts || []).length; let k = 0; for (let i = 0; i < n; i++) { const q = sv.at(this.sens0 + i); if (!(q.ok > 0)) continue; k++; const p = (s.pts || [])[i]; v += s.ch === 'AB' ? q.A + q.B : s.ch === 'radial' ? (q.u * p[0] + q.v * p[2]) / Math.hypot(p[0], p[2]) : s.ch === 'spin' ? (q.v * p[0] - q.u * p[2]) / Math.hypot(p[0], p[2]) : s.ch === 'speed' ? Math.hypot(q.u, q.v, q.w) : q[s.ch]; } if (!k) return; v /= k; }
+    if (s.ch === 'spin') v = Math.abs(v); this.sense = this.sense === null || s.ch === 'burn' ? v : this.sense + (v - this.sense) * 0.06; if (this.since > 5 && this.warm <= 0) this.memo[this.solidOn ? 'on' : 'off'] = this.sense;
+  }
+
+  runDemo(dt) {
+    const d = this.demo, k = this.P.demo, h = this.hero; d.t += dt; h.move = [0, 0]; h.run = false; this.hold = null;
+    if (k === 'run') { const w = RUN_PATH[d.i], dx = w[0] - h.p[0], dz = w[1] - h.p[2], l = Math.hypot(dx, dz); if (l < 1.6) d.i = (d.i + 1) % RUN_PATH.length; const c = d.dir || [1, 0], q = 1 - Math.exp(-6 * dt), m = norm([lerp(c[0], dx / l, q), 0, lerp(c[1], dz / l, q)]); d.dir = [m[0], m[2]]; h.move = d.dir; h.run = true; }
+    else if (k === 'blast') { if (d.t > 3 && d.t - d.s > 8) { d.s = d.t; this.blast(this.P.blast); } }
+    else if (k === 'fire') {
+      if (d.i === 0 && d.t > 0.5) { const g = this.P.ignite; this.near(g).ignite(); d.i = 1; }
+      const lit = this.burns.filter(b => b.lit); if (d.i === 1 && d.t > 16) d.i = 2;
+      if (d.i === 2) { d.s = lit.length ? 0 : d.s + dt; this.hold = lit; if (d.s > 7) { this.burns.forEach(b => b.reset()); d.t = 0; d.i = 0; d.s = 0; } }
+    }
+  }
+  near(p) { return this.burns.reduce((a, b) => { const f = q => Math.hypot(q.o.p[0] - p[0], q.o.p[1] - p[1], q.o.p[2] - p[2]); return f(b) < f(a) ? b : a; }); }
+
+  /** 水柱：枪口两段把空气带起来，落点散成水雾；中间飞行的水滴由渲染端沿同一条弧线画出 */
+  jet(a, b, list) {
+    const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1, u = [d[0] / l, d[1] / l + 0.18, d[2] / l], v = 22; this.jets.push({ a, b, l });
+    for (let i = 0; i < 2; i++) { const s = 0.9 + 1.5 * i; if (s < l) list.push(Em({ x: a[0] + u[0] * s, y: a[1] + u[1] * s, z: a[2] + u[2] * s, r: 0.7 + 0.15 * i, W: 1.6, T: -0.05, vx: u[0] * v, vy: u[1] * v, vz: u[2] * v, pull: 16, grain: 0.3 })); }
+    list.push(Em({ x: b[0], y: b[1], z: b[2], r: 1.9, W: 3.0, T: -0.05, vx: u[0] * 7, vy: -2, vz: u[2] * 7, pull: 5, grain: 0.45 }));
+  }
+
+  step(dt) {
+    const P = this.P, h = this.hero, I = this.input, sv = this.sv, list = []; this.time += dt; this.since += dt; if (this.warm > 0) this.warm--; this.jets = []; this.shake *= Math.exp(-5 * dt);
+    if (this.auto) this.runDemo(dt); else { h.move = I.move; h.run = I.run; this.hold = null; }
+    if (h.on) { let x = 0, z = 0, n = 0; for (let i = 0; i < 4; i++) { const q = sv.at(i); if (q.ok > 0.3) { x += q.u; z += q.v; n++; } } h.wind = n && this.warm <= 0 ? [x / n, z / n] : [0, 0]; h.step(dt, this.solids); }
+    if (this.heli) { const e = this.heli, k = 1 - Math.exp(-2.2 * dt); [I.move[0] * 9, I.lift * 4, I.move[1] * 9].forEach((t, i) => { e.v[i] += (t - e.v[i]) * k; e.p[i] += e.v[i] * dt; }); e.p[0] = clamp(e.p[0], -24, 24); e.p[1] = clamp(e.p[1], 5, 14); e.p[2] = clamp(e.p[2], -13, 13); e.a += dt * 31; this.env.rotor = e.p; }
+
+    for (const s of P.em || []) { if (s.period && (this.time % s.period) > s.on) continue; list.push(s); }
+    if (P.id === 7) { const k = clamp((this.time - this.lastBlast - 2.2) / 3, 0, 1); if (k > 0) for (const y of [3, 6, 9]) list.push(Em({ x: 0, y, z: 7.5, r: 2.5, ry: 1.9, V: 0.62 * k, grain: 0.7 })); }   // 炸开后隔两秒慢慢把烟墙补回来
+    if (P.gust) for (const z of [6, 10]) list.push(Em({ x: 11, y: 2.4, z, r: 3.3, ry: 2.7, vz: P.gust.v[1], pull: 9 }));
+    // 火苗被风压向下风侧，那一侧的邻树烤得更狠
+    const lit = this.burns.filter(b => b.lit); this.burns.forEach((b, i) => { const near = lit.reduce((s, o) => { if (o === b) return s; const [x, y, z] = [0, 1, 2].map(k => b.o.p[k] - o.o.p[k]), l = Math.hypot(x, y, z), w = clamp(this.prm.wind[0] / 5, -1, 1); return l > 7.6 ? s : s + o.power * (0.6 + 4.8 * Math.max(0, x * w / l)); }, 0); b.step(dt, sv.at(4 + i), near); const e = b.emit(); if (e) list.push(e); });
+
+    // 画笔与水枪
+    if (I.paint) { const [x, y, z] = I.paint, r = I.r, [vx, , vz] = I.pv, e = { x, y: Math.max(y, 0) + r * 0.85, z, r, vx: vx * 0.5, vz: vz * 0.5, pull: Math.hypot(vx, vz) > 1 ? 4 : 0, grain: 0.5 }; ({
+      smoke: () => list.push(Em({ ...e, K: 1.3, T: 0.15 })), fire: () => list.push(Em({ ...e, T: 2.2, F: 1.4, K: 0.3, vy: 4, pull: 5, grain: 0.7 })), dyeA: () => list.push(Em({ ...e, A: 1.5 })), dyeB: () => list.push(Em({ ...e, B: 1.5 })), fog: () => list.push(Em({ ...e, V: 1.4, T: -0.5 })),
+      push: () => { const s = Math.hypot(vx, vz); list.push(Em(s > 2 ? { ...e, r: r * 1.5, vx: vx / s * 20, vz: vz / s * 20, pull: 10 } : { ...e, r: r * 1.8, vx: 0, vz: 0, rad: 14, pull: 10 })); }, blast: () => { },
+    })[I.brush](); }
+    if (I.water) { const b = I.water; let a; if (h.on) { h.face = Math.atan2(b[2] - h.p[2], b[0] - h.p[0]); a = [h.p[0] + Math.cos(h.face) * 0.7, 1.45, h.p[2] + Math.sin(h.face) * 0.7]; } else a = this.heli ? [this.heli.p[0], this.heli.p[1] - 2.2, this.heli.p[2]] : [b[0] - 12, 2, b[2] + 10]; this.jet(a, [b[0], Math.max(b[1], 0.6), b[2]], list); }
+    if (this.hold && this.hold.length) (P.monitors || []).forEach((m, i) => { const t = this.hold[(i * Math.ceil(this.hold.length / 2)) % this.hold.length].o.p, w = this.time * 2.2 + i * 2; this.jet([m[0], m[1], m[2]], [t[0] + Math.sin(w) * 1.6, Math.max(1, t[1] - 0.6 + Math.sin(w * 0.7) * 1.8), t[2] + Math.cos(w * 1.3) * 1.2], list); });
+    this.shots = this.shots.filter(s => { if (s.delay > 0) { s.delay -= dt; return true; } const k = s.age / s.life, f = s.fade ? 1 - k : 1; s.age += dt; list.push({ ...s, r: s.r1 ? lerp(s.r, s.r1, k) : s.r, ry: s.r1 ? lerp(s.r, s.r1, k) : s.r, rad: s.rad * f, pull: s.pull * f }); return s.age < s.life; });
+    for (const s of list) if (s.ry === null) s.ry = s.r; sv.step(dt, list);
+
+    // 物件状态写给着色器：旗的风、焦黑程度
+    this.burns.forEach((b, i) => { const o = b.o.own * 4; this.own[o + 2] = b.char; this.own[o + 3] = b.lit ? 1 : 0; }); this.flags.forEach((f, i) => { const q = sv.at(4 + this.burns.length + i), o = f.own * 4, k = 1 - Math.exp(-5 * dt); this.own[o] += (q.u - this.own[o]) * k; this.own[o + 1] += (q.v - this.own[o + 1]) * k; this.own[o + 2] = 0; });
+  }
+  /** 每个画面帧一次：收探针、更新读数、再发一批探针 */
+  sync() { if (this.sv.poll()) this.readings(); this.sv.probe(this.probes()); }
+
+  /** 角色与直升机的零件：[网格, 矩阵, 颜色] */
+  parts() {
+    const o = [], add = (k, c, ...m) => o.push([k, m.reduce((a, b) => M4.mul(a, b)), c]), h = this.hero;
+    if (h.on) {
+      const sp = Math.hypot(h.v[0], h.v[2]), amp = Math.min(1, sp / 5), s = Math.sin(h.phase) * 0.75 * amp, b = Math.abs(Math.cos(h.phase)) * 0.07 * amp, R = M4.mul(M4.mul(M4.tr(h.p[0], h.p[1] + b, h.p[2]), M4.ry(-h.face)), M4.rz(-0.035 * Math.min(sp, 9))), coat = [0.95, 0.42, 0.05], dark = [0.05, 0.06, 0.08], skin = [0.62, 0.38, 0.25];
+      for (const k of [-1, 1]) { const g = M4.mul(R, M4.mul(M4.tr(0, 0.95, 0.15 * k), M4.rz(s * k))); add('tube', dark, g, M4.tr(0, -0.42, 0), M4.sc(0.22, 0.86, 0.22)); add('box', [0.10, 0.07, 0.05], g, M4.tr(0.06, -0.89, 0), M4.sc(0.36, 0.14, 0.2)); const a = M4.mul(R, M4.mul(M4.tr(0, 1.58, 0.36 * k), M4.rz(this.input.water ? 1.45 : -s * k * 0.9))); add('tube', coat, a, M4.tr(0, -0.30, 0), M4.sc(0.17, 0.62, 0.17)); add('ball', skin, a, M4.tr(0, -0.64, 0), M4.sc(0.17, 0.17, 0.17)); }
+      add('tube', coat, R, M4.tr(0, 1.30, 0), M4.sc(0.46, 0.76, 0.58)); add('ball', coat, R, M4.tr(0, 1.66, 0), M4.sc(0.47, 0.28, 0.66)); add('box', [0.88, 0.88, 0.80], R, M4.tr(0, 1.22, 0), M4.sc(0.485, 0.07, 0.60)); add('box', [0.16, 0.18, 0.20], R, M4.tr(-0.33, 1.36, 0), M4.sc(0.26, 0.56, 0.44)); add('ball', skin, R, M4.tr(0.03, 1.93, 0), M4.sc(0.34, 0.38, 0.32)); add('ball', [0.90, 0.78, 0.10], R, M4.tr(0, 2.03, 0), M4.sc(0.44, 0.30, 0.42)); add('tube', [0.90, 0.78, 0.10], R, M4.tr(0.03, 1.98, 0), M4.sc(0.58, 0.035, 0.52));
+    }
+    if (this.heli) {
+      const e = this.heli, R = M4.mul(M4.mul(M4.tr(...e.p), M4.rz(-e.v[0] * 0.022)), M4.rx(e.v[2] * 0.022)), red = [0.58, 0.075, 0.035], wh = [0.80, 0.80, 0.76], dk = [0.05, 0.055, 0.06];
+      add('shine', red, R, M4.tr(0.6, -1.65, 0), M4.sc(4.0, 1.9, 1.75)); add('shine', dk, R, M4.tr(1.5, -1.52, 0), M4.sc(2.35, 1.55, 1.62)); add('steel', wh, R, M4.tr(0.0, -2.12, 0), M4.sc(2.6, 0.12, 1.66)); add('shine', red, R, M4.tr(-0.2, -0.75, 0), M4.sc(1.9, 0.75, 0.95)); add('tube', red, R, M4.tr(-3.3, -1.35, 0), M4.rz(Math.PI / 2 - 0.07), M4.sc(0.42, 4.6, 0.42)); add('steel', wh, R, M4.tr(-5.4, -0.8, 0), M4.rz(0.35), M4.sc(0.55, 1.6, 0.10)); add('steel', red, R, M4.tr(-4.9, -1.2, 0), M4.sc(0.5, 0.08, 1.7)); add('tube', dk, R, M4.tr(0, -0.35, 0), M4.sc(0.16, 0.8, 0.16)); add('ball', dk, R, M4.sc(0.55, 0.22, 0.55));
+      for (const k of [-1, 1]) { add('tube', dk, R, M4.tr(0.4, -2.95, k * 0.95), M4.rz(Math.PI / 2), M4.sc(0.11, 3.6, 0.11)); for (const x of [-0.4, 1.2]) add('tube', dk, R, M4.tr(x, -2.6, k * 0.78), M4.rx(-k * 0.42), M4.sc(0.08, 0.8, 0.08)); }
+      for (const k of [0, 1, 2]) add('steel', dk, R, M4.ry(e.a + k * TAU / 3), M4.tr(2.5, 0.02, 0), M4.sc(4.9, 0.05, 0.26)); add('steel', dk, R, M4.tr(-5.55, -0.75, 0.16), M4.rz(e.a * 2.3), M4.sc(1.5, 0.12, 0.04)); add('disc', dk, R, M4.sc(10, 1, 10));
+    }
+    return o;
+  }
+}
+// ============================================================================
+// 七、渲染管线：阴影 → 场景(MSAA) → 体积或面片 → 辉光 → 色调映射
+// ============================================================================
+const VS_JET = `#version 300 es
+precision highp float; precision highp int; uniform mat4 uVP; uniform vec3 uA, uB, uEye; uniform float uTime, uLen; out vec2 q; out float al;
+float h(float n) { return fract(sin(n * 91.345) * 47453.5453); }
+void main() {
+  float i = float(gl_InstanceID), r = h(i), t = fract(h(i + 0.5) + uTime * 24.0 / uLen), w = 0.05 + 0.75 * t * t; vec3 up = vec3(0.0, 4.0 * 0.07 * uLen, 0.0), d = uB - uA, c = mix(uA, uB, t) + up * t * (1.0 - t), v = normalize(d + up * (1.0 - 2.0 * t));
+  c += (vec3(h(i + 1.1), h(i + 2.2), h(i + 3.3)) - 0.5) * w * 1.6; vec3 s = normalize(cross(v, uEye - c)); q = vec2(gl_VertexID & 1, (gl_VertexID >> 1) & 1) * 2.0 - 1.0; float L = 0.42 + 0.5 * r; al = (1.0 - 0.75 * t) * smoothstep(0.0, 0.03, t);
+  gl_Position = uVP * vec4(c + v * q.x * L + s * q.y * (0.035 + 0.05 * t), 1.0);
+}`;
+const FS_JET = `#version 300 es
+precision highp float; in vec2 q; in float al; out vec4 o; uniform vec3 uCol; void main() { float a = al * (1.0 - q.y * q.y) * (1.0 - q.x * q.x) * 0.75; o = vec4(uCol * a, a); }`;
+
+class Camera {
+  constructor() { this.ortho = true; this.yaw = 25; this.pitch = 38; this.dist = 30; this.at = [0, 0, 0]; this.go = null; }
+  set(c) { Object.assign(this, { ortho: c.ortho, yaw: c.yaw, pitch: c.pitch, dist: c.dist, at: [...c.at] }); this.to = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, at: [...c.at] }; }
+  ease(dt) { const k = 1 - Math.exp(-10 * dt), t = this.to; this.yaw += (t.yaw - this.yaw) * k; this.pitch += (t.pitch - this.pitch) * k; this.dist += (t.dist - this.dist) * k; for (let i = 0; i < 3; i++) this.at[i] += (t.at[i] - this.at[i]) * k * 0.6; }
+  /** side 为右侧面板占掉的画面比例，投影中心随之左移 */
+  build(W, H, side, shake, time) {
+    const asp = W / H, eff = asp * (1 - side), fit = Math.max(1, 1.60 / eff), y = this.yaw * Math.PI / 180, p = this.pitch * Math.PI / 180, d = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)], D = this.ortho ? 90 : this.dist * fit, at = this.at.map((v, i) => v + shake * 0.35 * Math.sin(time * 61 + i * 2.1));
+    this.eye = at.map((v, i) => v + d[i] * D); this.dir = d; const h = this.dist * fit, V = M4.look(this.eye, at, [0, 1, 0]), P = this.ortho ? M4.ortho(h * asp, h, 1, 220) : M4.persp(42 * Math.PI / 180, asp, 0.5, 260); this.vp = M4.mul(M4.mul(M4.tr(-side, 0, 0), P), V); this.inv = M4.inv(this.vp); this.meters = h;
+  }
+  ray(nx, ny) { const a = M4.app(this.inv, [nx, ny, -1]), b = M4.app(this.inv, [nx, ny, 1]); return [a, norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]])]; }
+}
+
+class View {
+  constructor(sv) {
+    this.sv = sv; this.parts = buildParts(); PROG.jet = program(VS_JET, FS_JET); const N = this.SN = 2048, t = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, N, N);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.shadow = { tex: t, fbo: gl.createFramebuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    const a = new Mesh(); a.cyl([0, 0, 0], [0.62, 0, 0], 0.045, 0.045, [1, 1, 1], 0, 8); a.cyl([0.62, 0, 0], [1, 0, 0], 0.15, 0.002, [1, 1, 1], 0, 10); this.arrow = upload(a);
+    const c = new Mesh(); c.box([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 0); this.vox = upload(c); this.vox.inst = gl.createBuffer(); gl.bindVertexArray(this.vox.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vox.inst); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(4, 1); gl.bindVertexArray(null);
+    this.explode = 0; this.volScale = 0.75; this.W = 0; this.q = []; this.gpuMs = 0;
+  }
+  resize(W, H) {
+    if (W === this.W && H === this.H) return; if (this.W) { free(this.hdr, this.vol, ...this.bloom); gl.deleteFramebuffer(this.hdrD); if (this.ms) { gl.deleteFramebuffer(this.ms.fbo); this.ms.rb.forEach(r => gl.deleteRenderbuffer(r)); } } this.W = W; this.H = H;
+    const dep = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, dep); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.hdr = target(W, H, gl.RGBA16F, gl.LINEAR); this.hdr.depth = dep; this.hdrD = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdrD); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.hdr.tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
+    this.ms = null; if (GPU.samples > 1) { const f = gl.createFramebuffer(), rb = [gl.RGBA16F, gl.DEPTH_COMPONENT24].map((fmt, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, GPU.samples, fmt, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; }); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) this.ms = { fbo: f, rb }; else { gl.deleteFramebuffer(f); rb.forEach(r => gl.deleteRenderbuffer(r)); } }
+    this.bloom = []; let w = W, h = H; for (let i = 0; i < 5; i++) { w = Math.max(4, w >> 1); h = Math.max(4, h >> 1); this.bloom.push(target(w, h, gl.RGBA16F, gl.LINEAR)); } this.vol = null;
+  }
+  volTarget() { const w = Math.max(8, Math.round(this.W * this.volScale)), h = Math.max(8, Math.round(this.H * this.volScale)); if (this.vol && this.vol.w === w && this.vol.h === h) return this.vol; free(this.vol); return this.vol = target(w, h, gl.RGBA16F, gl.LINEAR); }
+
+  /** 体素直接从求解器的开度贴图读回，所见即求解器所用 */
+  voxels() {
+    const g = this.sv.g; if (this.voxRev === this.sv.solidRev) return; this.voxRev = this.sv.solidRev; const W = g.nx + 1, H = g.ny + 1, px = new Uint8Array(W * H * 4), out = [];
+    for (let k = 0; k < g.n; k++) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, g.SL.fbos[k]); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let j = 0; j < g.ny; j++) for (let i = 0; i < g.nx; i++) { const a = px[(j * W + i) * 4 + 3] / 255; if (a < 0.92) out.push(i, j, k, a); } }
+    this.vox.count = out.length / 4; gl.bindBuffer(gl.ARRAY_BUFFER, this.vox.inst); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW);
+  }
+
+  geometry(o, w, ground) {
+    setU(o, 'uM', M4.id()); setU(o, 'uTint', [0, 0, 0, 0]); setU(o, 'uOwn', w.own); gl.bindVertexArray(w.geo.vao); if (ground) { gl.drawArrays(gl.TRIANGLES, 0, 6); return; } gl.drawArrays(gl.TRIANGLES, 0, w.geo.n);
+    for (const [k, m, c] of w.parts()) { setU(o, 'uM', m); setU(o, 'uTint', [...c, 1]); gl.bindVertexArray(this.parts[k].vao); gl.drawArrays(gl.TRIANGLES, 0, this.parts[k].n); }
+  }
+
+  render(w, cam, o) {
+    const sv = this.sv, g = sv.g, E = w.env, P = w.P, { W, H } = this, grid = [g.nx, g.ny, g.n], ct = o.mode === 2;
+    sv.light(E); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    const c = [0, 3, 0], sv3 = M4.look(c.map((v, i) => v + E.sun[i] * 90), c, [0, 1, 0]), svp = M4.mul(M4.ortho(80, 80, 10, 170), sv3);
+    const sceneTex = { tV: g.V[0], tL: g.L, tG: sv.glow, tS: g.S, tSh: this.shadow }, common = { uTime: w.time, uGrid: grid };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo); gl.viewport(0, 0, this.SN, this.SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); let p = use(PROG.shadow, { tV: g.V[0] }, { uVP: svp, ...common }); if (!ct) this.geometry(p, w); gl.disable(gl.POLYGON_OFFSET_FILL);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms ? this.ms.fbo : this.hdrD); gl.viewport(0, 0, W, H); gl.clear(gl.DEPTH_BUFFER_BIT); gl.depthMask(false); use(PROG.sky, null, { uInv: cam.inv, uRes: [W, H], uBg: E.bg, uTop: E.top }); tri(); gl.depthMask(true);
+    const cur = o.cursor && !ct ? [...o.cursor, o.cursorR] : [0, 0, 0, 0], lit = { uVP: cam.vp, uSun: E.sun, uSunC: E.sunC, uSkyC: E.skyC, uBg: E.bg, uEye: cam.eye, uSVP: svp, uFade: 66, uFireK: P.fireK || 1.5, uGA: [0.55, 0.85, 0.95, 0], uCursor: cur, ...common };
+    p = use(PROG.scene, sceneTex, lit); if (GPU.samples > 1 && this.ms) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); this.geometry(p, w, ct);
+    if (P.grass && !ct) { const [gx, gz, gh, n] = P.grass; use(PROG.grass, sceneTex, { ...lit, uArea: [gx, gz, gh], uTone: P.tone, uCursor: [0, 0, 0, 0] }); gl.bindVertexArray(VAO0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 5, Math.round(n * (g.qi === 3 ? 0.15 : g.qi === 0 ? 0.45 : 1))); } gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    if (this.ms) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms.fbo); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.hdrD); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); }
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdrD); gl.viewport(0, 0, W, H); const fire = P.fire || 5.2, lift = { uGrid: grid, uExplode: this.explode, uSlice: o.mode ? o.slice : -1, uGap: this.explode > 0.05 ? 0.10 : 0.0, uVP: cam.vp }, sol = sv.solidOn ? 1 : 0;
+    if (ct) {
+      if (sv.solidOn || o.view === 6) { this.voxels(); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.vox.count) { use(PROG.voxel, null, { ...lift, uAlpha: 1 }); gl.bindVertexArray(this.vox.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.vox.n, this.vox.count); } }
+      if (o.arrows) { gl.disable(gl.BLEND); const an = o.slice >= 0 ? [32, 20] : [16, 10]; use(PROG.arrow, { tV: g.V[0], tS: g.S }, { ...lift, uAN: an, uBig: o.slice >= 0 ? 1.25 : 1.75, uSolid: sol, uInk: P.light === 'studio' ? 0.5 : 1.15 }); gl.bindVertexArray(this.arrow.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, this.arrow.n, an[0] * an[1] * (o.slice >= 0 ? 1 : g.n)); }
+    }
+    if (w.jets.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(VAO0); const cl = [0, 1, 2].map(i => 0.62 * (E.sunC[i] * 0.5 + E.skyC[i] * 0.9) + 0.03); for (const j of w.jets) { use(PROG.jet, null, { uVP: cam.vp, uA: j.a, uB: j.b, uEye: cam.eye, uLen: j.l, uTime: w.time, uCol: cl }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 420); } }
+    gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (o.mode === 0) {
+      const v = this.volTarget(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use(PROG.march, { tD: { tex: this.hdr.depth }, tT0: g.T[0], tT1: g.T[1], tN: sv.noise }, { uInv: cam.inv, uRes: [v.w, v.h], uN: g.n, uDetail: w.detail, uDensity: w.prm.dens, uExt: w.ext, uFire: fire, uTime: w.time, uSteps: g.q.steps }); runTo(v);
+      gl.enable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fbo); gl.viewport(0, 0, W, H); use(PROG.copy, { tF: v, tDepth: { tex: this.hdr.depth } }, { uFull: [W, H], uLow: [v.w, v.h], uUp: v.w === W ? 0 : 1 }); tri();
+    } else {
+      gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); use(PROG.sheet, { t0: g.A[g.cur], t1: g.B[g.cur], tV: g.V[0], tC: g.C, tS: g.S, tT0: g.T[0], tP: g.lv[0].p[0] }, { ...lift, uFlip: cam.dir[1] < 0 ? 1 : 0, uL: g.lv[0].id, uView: o.view, uExt: w.ext, uFire: fire, uDensity: w.prm.dens, uSolid: sol, uRdY: cam.dir[1], uLine: P.light === 'studio' ? [0.03, 0.16, 0.24] : [0.30, 0.80, 0.95] }); gl.bindVertexArray(VAO0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.n);
+    }
+    // 辉光：逐级缩小再逐级叠回
+    gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); let src = this.hdr; this.bloom.forEach((b, i) => { use(PROG.down, { t: src }, { uPx: [1 / src.w, 1 / src.h], uCut: i ? 0 : 1.15 }); runTo(b); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+    for (let i = this.bloom.length - 1; i > 0; i--) { const b = this.bloom[i], d = this.bloom[i - 1]; use(PROG.up, { t: b }, { uPx: [1 / b.w, 1 / b.h], uOut: [d.w, d.h], uK: 0.72 }); runTo(d); } gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); use(PROG.post, { t: this.hdr, tB: this.bloom[0] }, { uRes: [W, H], uExp: P.exposure || 0.95, uTime: w.time, uVig: ['night', 'side', 'dusk'].includes(P.light) ? 0.55 : 0.28 }); tri(); gl.depthMask(true);
+  }
+
+  /** 显卡计时：把求解与绘制整帧包起来，几帧后取结果 */
+  begin() { this.open = null; if (GPU.timer && this.q.length < 4) { this.open = gl.createQuery(); gl.beginQuery(GPU.timer.TIME_ELAPSED_EXT, this.open); } }
+  end() {
+    if (this.open) { gl.endQuery(GPU.timer.TIME_ELAPSED_EXT); this.q.push(this.open); this.open = null; }
+    while (this.q.length && gl.getQueryParameter(this.q[0], gl.QUERY_RESULT_AVAILABLE)) { const x = this.q.shift(); if (!gl.getParameter(GPU.timer.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; this.gpuMs = this.gpuMs ? this.gpuMs * 0.92 + ms * 0.08 : ms; } gl.deleteQuery(x); }
+  }
+}
+// ============================================================================
+// 八、兼容模式：没有 WebGL2 或半浮点渲染目标时，用 CPU 解一层水平切片，保证页面照常能玩
+// ============================================================================
+class Flat {
+  constructor(cv) { this.cv = cv; this.c = cv.getContext('2d'); this.nx = 128; this.ny = 80; const n = this.nx * this.ny, f = () => new Float32Array(n); Object.assign(this, { u: f(), v: f(), u1: f(), v1: f(), p: f(), d: f(), s: new Uint8Array(n), q: [f(), f(), f(), f()], q1: f() }); this.off = document.createElement('canvas'); this.off.width = this.nx; this.off.height = this.ny; this.img = this.off.getContext('2d').createImageData(this.nx, this.ny); this.solidOn = true; this.wind = 0; this.brush = 'smoke'; this.r = 1.6; this.paint = null; this.pv = [0, 0]; this.time = 0; this.shots = []; }
+  load(id) { this.P = PRESETS[id - 1]; this.wind = this.P.wind[0]; this.solids = solidsOf(this.P).filter(s => s.k > 0.9 && Math.abs(s.c[1] - 1.5) < s.h[1]); this.reset(); this.raster(); }
+  reset() { for (const a of [this.u, this.v, this.p, ...this.q]) a.fill(0); this.time = 0; }
+  raster() {
+    const { nx, ny, s } = this; s.fill(0); if (this.solidOn) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) * 0.5 - 32, z = (j + 0.5) * 0.5 - 20; for (const o of this.solids) { let a = x - o.c[0], b = z - o.c[2]; if (o.yaw) { const c = Math.cos(o.yaw), n = Math.sin(o.yaw);[a, b] = [c * a + n * b, -n * a + c * b]; } if (o.t === 0 ? Math.abs(a) < o.h[0] && Math.abs(b) < o.h[2] : (a / o.h[0]) ** 2 + (b / o.h[2]) ** 2 < 1) { s[j * nx + i] = 1; break; } } }
+  }
+  sample(a, x, y) { const { nx, ny } = this; x = clamp(x, 0, nx - 1.001); y = clamp(y, 0, ny - 1.001); const i = x | 0, j = y | 0, f = x - i, g = y - j, k = j * nx + i; return (a[k] * (1 - f) + a[k + 1] * f) * (1 - g) + (a[k + nx] * (1 - f) + a[k + nx + 1] * f) * g; }
+  put(x, z, r, f) { const { nx, ny } = this, R = r / 0.5, cx = (x + 32) * 2, cy = (z + 20) * 2; for (let j = Math.max(0, cy - R | 0); j <= Math.min(ny - 1, cy + R); j++) for (let i = Math.max(0, cx - R | 0); i <= Math.min(nx - 1, cx + R); i++) { const d = Math.hypot(i - cx, j - cy) / R; if (d < 1) f(j * nx + i, 1 - d * d, (i - cx) / R, (j - cy) / R); } }
+  step(dt) {
+    const { nx, ny, u, v, u1, v1, p, d, s, q } = this, P = this.P, k = dt * 2; this.time += dt;
+    for (const e of P.em || []) if (e.y < 3.5 && !(e.period && this.time % e.period > e.on)) this.put(e.x, e.z, Math.max(e.r, 1), (c, w) => { q[0][c] = Math.max(q[0][c], w * (e.K + e.V + e.D)); q[1][c] = Math.max(q[1][c], w * e.A); q[2][c] = Math.max(q[2][c], w * e.B); q[3][c] = Math.max(q[3][c], w * e.T); u[c] += (e.vx - u[c]) * 0.2 * (e.pull ? 1 : 0); v[c] += (e.vz - v[c]) * 0.2 * (e.pull ? 1 : 0); });
+    if (this.paint) { const b = this.brush, [x, z] = this.paint; this.put(x, z, this.r, (c, w, a, g) => { if (b === 'push') { u[c] += a * 1.5 + this.pv[0] * 0.1; v[c] += g * 1.5 + this.pv[1] * 0.1; } else { const i = b === 'dyeA' ? 1 : b === 'dyeB' ? 2 : b === 'fire' ? 3 : 0; q[i][c] = Math.max(q[i][c], w * 1.4); u[c] += this.pv[0] * 0.05; v[c] += this.pv[1] * 0.05; } }); }
+    this.shots = this.shots.filter(e => { this.put(e.x, e.z, 5, (c, w, a, g) => { u[c] += a * 14 * w; v[c] += g * 14 * w; q[3][c] = Math.max(q[3][c], w * 2); }); return (e.t -= dt) > 0; });
+    for (let j = 0, c = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) { if (s[c]) { u1[c] = v1[c] = 0; continue; } const x = i - u[c] * k, y = j - v[c] * k, e = i < 2 || i > nx - 3 || j < 2 || j > ny - 3 ? 0.4 : 0.004; u1[c] = lerp(this.sample(u, x, y), this.wind, e); v1[c] = lerp(this.sample(v, x, y), 0, e); }
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const c = j * nx + i; d[c] = 0.5 * (u1[c + 1] - u1[c - 1] + v1[c + nx] - v1[c - nx]); }
+    for (let n = 0; n < 40; n++) for (let j = 1; j < ny - 1; j++) for (let i = 1 + (j + n & 1); i < nx - 1; i += 2) { const c = j * nx + i; if (s[c]) continue; const o = p[c], a = s[c - 1] ? o : p[c - 1], b = s[c + 1] ? o : p[c + 1], e = s[c - nx] ? o : p[c - nx], f = s[c + nx] ? o : p[c + nx]; p[c] += 1.7 * ((a + b + e + f - d[c]) * 0.25 - o); }
+    for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const c = j * nx + i; if (s[c]) { u[c] = v[c] = 0; continue; } const o = p[c]; u[c] = u1[c] - 0.5 * ((s[c + 1] ? o : p[c + 1]) - (s[c - 1] ? o : p[c - 1])); v[c] = v1[c] - 0.5 * ((s[c + nx] ? o : p[c + nx]) - (s[c - nx] ? o : p[c - nx])); }
+    for (let m = 0; m < 4; m++) { const a = q[m], b = this.q1, f = Math.exp(-dt * [0.12, 0.05, 0.05, 1.1][m]); for (let j = 0, c = 0; j < ny; j++) for (let i = 0; i < nx; i++, c++) b[c] = s[c] ? 0 : this.sample(a, i - u[c] * k, j - v[c] * k) * f; q[m] = b; this.q1 = a; }
+  }
+  draw(W, H, side) {
+    const c = this.c, z = Math.min(W * (1 - side) / 66, H / 44), ox = W * (1 - side) / 2, oy = H / 2, g = this.img.data, [A, B] = [this.P.colA || CYAN, this.P.colB || AMBER], [q0, q1, q2, q3] = this.q; this.map = { z, ox, oy };
+    for (let i = 0, k = 0; i < q0.length; i++, k += 4) { const a = q0[i], b = q1[i], e = q2[i], t = Math.min(1, q3[i]), m = a + b + e + 1e-4, al = 1 - Math.exp(-m * 1.8); g[k] = clamp((0.78 * a + A[0] * 1.3 * b + B[0] * 1.1 * e) / m * 235 * (1 - t) + 255 * t, 0, 255); g[k + 1] = clamp((0.82 * a + A[1] * 1.3 * b + B[1] * 1.1 * e) / m * 235 * (1 - t) + 255 * t * t * 0.75, 0, 255); g[k + 2] = clamp((0.86 * a + A[2] * 1.3 * b + B[2] * 1.1 * e) / m * 235 * (1 - t) + 90 * t * t * t, 0, 255); g[k + 3] = 255 * Math.max(al, t); }
+    this.off.getContext('2d').putImageData(this.img, 0, 0); c.fillStyle = '#12171d'; c.fillRect(0, 0, W, H); c.strokeStyle = 'rgba(140,175,195,.10)'; c.lineWidth = 1; c.beginPath(); for (let x = -32; x <= 32; x += 4) { c.moveTo(ox + x * z, oy - 20 * z); c.lineTo(ox + x * z, oy + 20 * z); } for (let y = -20; y <= 20; y += 4) { c.moveTo(ox - 32 * z, oy + y * z); c.lineTo(ox + 32 * z, oy + y * z); } c.stroke();
+    const shape = (dy, col) => { c.fillStyle = col; for (const o of this.solids) { c.save(); c.translate(ox + o.c[0] * z, oy + o.c[2] * z - dy * Math.min(8, o.c[1] + o.h[1])); if (o.yaw) c.rotate(o.yaw); c.beginPath(); if (o.t === 0) c.rect(-o.h[0] * z, -o.h[2] * z, o.h[0] * 2 * z, o.h[2] * 2 * z); else c.ellipse(0, 0, o.h[0] * z, o.h[2] * z, 0, 0, TAU); c.fill(); c.restore(); } };
+    shape(0, '#2a323a'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(this.off, ox - 32 * z, oy - 20 * z, 64 * z, 40 * z); shape(z * 0.06, this.solidOn ? '#77828b' : 'rgba(119,130,139,.35)');
+  }
+  world(x, y) { const m = this.map; return [(x - m.ox) / m.z, (y - m.oy) / m.z]; }
+}
+// ============================================================================
+// 九、应用：相机、输入、控制台、画质自适应
+// ============================================================================
+const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), FORCE = Q.get('force'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const S = { preset: 1, layers: 0, qi: 1, autoQ: true, mode: 0, view: 0, slice: -1, arrows: true, paused: false, speed: 1, panel: true, solid: true };
+const VIEWS = ['合成', '速度', '涡量', '温度', '压力', '浓度', '开度'], MODES = ['体积渲染', '层面片', 'CT 展开'];
+const cam = new Camera(); let sv, world, view, flat, W = 1, H = 1, cursor = null, last = 0, acc = 0, fps = 60, ui = {}, forced = false, ready = false;
+
+const SLIDERS = [
+  { k: 'wind', t: '风速', u: 'm/s', a: -12, b: 12, s: 0.5, get: () => world.prm.wind[0], set: v => { world.prm.wind[0] = v; } },
+  { k: 'rotor', t: '旋翼下洗', u: 'm/s', a: 0, b: 25, s: 0.5, only: 3 }, { k: 'tornado', t: '龙卷强度', a: 0, b: 1.6, s: 0.05, only: 5 },
+  { k: 'dens', t: '烟雾浓度', a: 0.2, b: 2.5, s: 0.05 }, { k: 'buoy', t: '浮力', a: 0, b: 3, s: 0.05 }, { k: 'vort', t: '涡量增强', a: 0, b: 3, s: 0.05 }, { k: 'turb', t: '湍流', a: 0, b: 3, s: 0.05 }, { k: 'diff', t: '扩散', a: 0, b: 3, s: 0.05 }, { k: 'diss', t: '消散', a: 0, b: 3, s: 0.05 }, { k: 'cool', t: '冷却', a: 0, b: 3, s: 0.05 },
+];
+
+// ---------- 状态变更 ----------
+function loadPreset(id) {
+  S.preset = clamp(Math.round(id) || 1, 1, 8); const P = PRESETS[S.preset - 1]; if (flat) { flat.load(S.preset); syncUI(); return; }
+  if (P.mode !== undefined) { S.mode = P.mode; forced = true; } else if (forced) { S.mode = 0; forced = false; } S.slice = -1; world.load(S.preset, S.layers, S.qi); cam.set(modeCam()); view.explode = S.mode === 2 ? 1 : 0; syncUI();
+}
+/** CT 展开时把镜头拉远、抬高，切回来再还原 */
+function modeCam() { const c = PRESETS[S.preset - 1].cam; if (S.preset === 8) return S.mode === 2 ? c : { ...c, dist: 36, at: [0, 4, 0], pitch: 35 }; return S.mode === 2 ? { ortho: c.ortho, yaw: c.yaw, pitch: 30, dist: c.ortho ? 50 : 66, at: [0, 17, 0] } : c; }
+function setMode(m) { S.mode = m; forced = false; const c = modeCam(); cam.to = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, at: [...c.at] }; syncUI(); }
+function setLayers(n) { S.layers = n; S.slice = -1; sv.setGrid(n, S.qi, true); syncUI(); }
+function setQuality(q, auto) { S.autoQ = auto; S.qi = q; sv.setGrid(sv.g.n, q, true); view.volScale = [0.5, 0.75, 1][q]; tune.n = 0; syncUI(); }
+function setSolid(on) { S.solid = on; if (flat) { flat.solidOn = on; flat.raster(); } else world.setSolid(on); syncUI(); }
+function setPanel(on) { S.panel = on; document.body.classList.toggle('closed', !on); ui.tab.setAttribute('aria-expanded', on); ui.tab.title = on ? '收起控制台（Tab）' : '展开控制台（Tab）'; }
+function reset() { if (flat) flat.reset(); else { world.restart(); acc = 0; } syncUI(); }
+function boom(p) { if (flat) { flat.shots.push({ x: p[0], z: p[2], t: 0.12 }); return; } world.auto = false; world.blast(p); if (CALM) world.shake = 0; }
+const takeOver = () => { if (world) world.auto = false; };
+
+// ---------- 控制台 ----------
+function buildUI() {
+  for (const k of ['presets', 'layers', 'modes', 'views', 'brushes', 'quality', 'params', 'brushrow']) $('#' + k).textContent = '';
+  ui = { panel: $('#panel'), tab: $('#tab'), solid: $('#solid'), see: $('#see'), name: $('#name'), no: $('#no'), read: $('#read'), auto: $('#auto'), keys: $('#keys') }; ui.tab.onclick = () => setPanel(!S.panel); ui.solid.onclick = () => setSolid(!S.solid);
+  const seg = (host, items, on) => items.map(([v, t, title]) => { const b = el('button', '', t); b.type = 'button'; if (title) b.title = title; b.onclick = () => on(v); host.append(b); b.v = v; return b; });
+  ui.presets = seg($('#presets'), PRESETS.map(p => [p.id, `<i>${p.id}</i>${p.name}`]), loadPreset); ui.layers = seg($('#layers'), [5, 10, 20].map(n => [n, `${n} 层`]), setLayers); ui.modes = seg($('#modes'), MODES.map((t, i) => [i, t]), setMode); ui.views = seg($('#views'), VIEWS.map((t, i) => [i, t]), v => { S.view = v; syncUI(); });
+  ui.brushes = seg($('#brushes'), BRUSHES, v => { if (flat) flat.brush = v; else world.input.brush = v; syncUI(); }); ui.quality = seg($('#quality'), [[-1, '自动'], [0, '流畅'], [1, '标准'], [2, '精细']], v => v < 0 ? setQuality(S.qi, true) : setQuality(v, false));
+  $('#boom').onclick = () => boom(PRESETS[S.preset - 1].blast); $('#reset').onclick = reset; $('#pause').onclick = () => { S.paused = !S.paused; syncUI(); }; $('#arrows').onchange = e => { S.arrows = e.target.checked; };
+  ui.slice = $('#slice'); ui.slice.oninput = () => { S.slice = +ui.slice.value - 1; syncUI(); };
+  const row = (d, host) => { const r = el('label', 'row', `<span>${d.t}</span><input type="range" min="${d.a}" max="${d.b}" step="${d.s}"><output></output>`), i = r.children[1]; i.oninput = () => { d.set(+i.value); paintRow(d); }; host.append(r); d.row = r; d.inp = i; d.out = r.children[2]; };
+  for (const d of SLIDERS) { d.get = d.get || (() => world.prm[d.k]); d.set = d.set || (v => { world.prm[d.k] = v; }); row(d, $('#params')); if (flat && d.k !== 'wind') d.row.dataset.gl = ''; } if (flat) { SLIDERS[0].get = () => flat.wind; SLIDERS[0].set = v => { flat.wind = v; }; }
+  ui.radius = { t: '半径', u: 'm', a: 0.6, b: 3.6, s: 0.1, get: () => flat ? flat.r : world.input.r, set: v => { if (flat) flat.r = v; else world.input.r = v; } }; row(ui.radius, $('#brushrow')); ui.speed = { t: '时间流速', u: '×', a: 0.1, b: 1, s: 0.05, get: () => S.speed, set: v => { S.speed = v; } }; row(ui.speed, $('#params'));
+  ui.panel.addEventListener('click', e => { if (e.detail && e.target.closest('button')) document.activeElement.blur(); }); ui.solid.addEventListener('click', e => { if (e.detail) ui.solid.blur(); }); ui.tab.addEventListener('click', e => { if (e.detail) ui.tab.blur(); });
+}
+function paintRow(d) { const v = d.get(); d.inp.value = v; d.inp.style.setProperty('--p', (v - d.a) / (d.b - d.a) * 100 + '%'); d.out.textContent = (Number.isInteger(d.s * 2) || d.s === 0.1 ? v.toFixed(1) : v.toFixed(2)) + (d.u ? ' ' + d.u : ''); }
+function mark(list, v) { for (const b of list) { b.classList.toggle('on', b.v === v); b.setAttribute('aria-pressed', b.v === v); } }
+function syncUI() {
+  const P = PRESETS[S.preset - 1]; ui.no.textContent = P.id; ui.name.textContent = P.name; ui.see.textContent = P.see; ui.solid.setAttribute('aria-checked', S.solid); $('#solidword').textContent = S.solid ? '开：绕流' : '关：直穿'; document.body.classList.toggle('ghost', !S.solid); document.title = `${P.name} · 多层面片体积流体实验室`;
+  mark(ui.presets, S.preset); if (!flat) { mark(ui.layers, sv.g.n); mark(ui.modes, S.mode); mark(ui.views, S.view); mark(ui.quality, S.autoQ ? -1 : S.qi); ui.quality[0].title = `当前：${QUALITY[S.qi].name}`; $('#cut').hidden = S.mode === 0; $('#arrowrow').hidden = S.mode !== 2; ui.slice.max = sv.g.n; ui.slice.value = S.slice + 1; ui.slice.style.setProperty('--p', (S.slice + 1) / sv.g.n * 100 + '%'); $('#sliceval').textContent = S.slice < 0 ? '全部' : `第 ${S.slice + 1} 层`; $('#grid').textContent = `求解网格 ${sv.g.nx}×${sv.g.ny}×${sv.g.n}`; }
+  mark(ui.brushes, flat ? flat.brush : world.input.brush); $('#pause').textContent = S.paused ? '继续' : '暂停'; $('#pause').classList.toggle('on', S.paused); for (const d of SLIDERS) { if (flat && d.k !== 'wind') continue; d.row.hidden = !!d.only && d.only !== P.id; paintRow(d); } paintRow(ui.radius); paintRow(ui.speed);
+  const k = (a, b) => `<span><kbd>${a}</kbd>${b}</span>`; ui.keys.innerHTML = flat ? k('左键', '画笔') + k('G', '引爆') + k('V', '固体开关') : (P.heli ? k('WASD', '平移') + k('R F', '升降') : k('WASD', '走动') + k('Shift', '跑') + k('空格', '冲刺')) + k('左键', '画笔') + k('右键', '水雾') + k('G', '引爆') + k('Q E', '旋转') + k('滚轮', '缩放') + k('B', '切视图');
+}
+const num = v => Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2);
+function readout() {
+  if (flat) return; $('#fps').textContent = Math.round(fps); $('#ms').textContent = view.gpuMs ? view.gpuMs.toFixed(1) : '—'; const s = world.P.sens, m = world.memo, u = s.unit ? ` ${s.unit}` : ''; ui.auto.hidden = !world.auto;
+  let t = `<span>${s.label}</span><b>${world.sense === null ? '—' : s.ch === 'burn' ? world.sense : num(world.sense)}${u}</b>`; if (s.ch !== 'burn' && !s.hero && m.on !== null && m.off !== null) { t += `<span class="cmp">固体开 <b>${num(m.on)}</b></span><span class="cmp">关 <b>${num(m.off)}</b></span>`; } ui.read.innerHTML = t;
+}
+
+// ---------- 画质自适应：只在明显不够流畅时降，显卡很闲时升一次 ----------
+const tune = { n: 0, bad: 0, good: 0, slow: 0, up: false };
+function eco() { S.qi = 3; tune.up = true; view.volScale = 0.4; S.layers = Math.min(S.layers || 10, 10); sv.setGrid(S.layers, 3, true); syncUI(); }
+function autoTune(dt) {
+  if (!S.autoQ || S.paused || document.hidden) return; tune.slow = dt > 0.11 && dt < 3 ? tune.slow + 1 : 0; if (tune.slow > 4 && S.qi !== 3) { eco(); return; }   // 连续几帧都极慢：直接降到最省
+  if (world.warm > 0 || S.qi === 3 || ++tune.n < 60) return; tune.bad = dt > 0.0235 ? tune.bad + 1 : Math.max(0, tune.bad - 0.7); tune.good = view.gpuMs && view.gpuMs < 4 && dt < 0.0185 ? tune.good + 1 : 0;
+  if (tune.bad > 40) { tune.bad = 0; tune.n = 0; tune.up = true; if (view.volScale > 0.5) view.volScale = 0.5; else if (S.qi > 0) { S.qi--; sv.setGrid(sv.g.n, S.qi, true); syncUI(); } else if (view.volScale > 0.4) view.volScale = 0.4; }
+  else if (tune.good > 90 && !tune.up && S.qi === 1) { tune.up = true; S.qi = 2; view.volScale = 1; tune.n = 0; sv.setGrid(sv.g.n, 2, true); syncUI(); }
+}
+
+// ---------- 每帧 ----------
+const keys = new Set(); let prevPaint = null;
+function sideFrac() { return S.panel && innerWidth > 760 ? 300 / innerWidth : 0; }
+function fit() { const dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(1, Math.sqrt(2.3e6 / (innerWidth * innerHeight * dpr * dpr))) * dpr; W = Math.max(16, Math.round(innerWidth * k)); H = Math.max(16, Math.round(innerHeight * k)); const c = flat ? flat.cv : canvas; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } if (view) view.resize(W, H); }
+let side = 0;
+function advance(n, dt = 1 / 60) {
+  const I = world.input, a = prevPaint, b = I.paint ? [...I.paint] : null; for (let i = 0; i < n; i++) { if (a && b) I.paint = b.map((v, k) => lerp(a[k], v, (i + 1) / n)); world.step(dt); } if (b) I.paint = b; prevPaint = b; if (n) { world.sync(); I.pv = I.pv.map(v => v * Math.pow(0.8, n)); }
+}
+function draw(dt) {
+  const P = world.P, k = 1 - Math.exp(-7 * dt); view.explode += ((S.mode === 2 ? 1 : 0) - view.explode) * k; if (Math.abs(view.explode - (S.mode === 2 ? 1 : 0)) < 0.002) view.explode = S.mode === 2 ? 1 : 0; side += (sideFrac() - side) * (1 - Math.exp(-12 * dt));
+  if (P.cam.follow && S.mode !== 2 && world.hero.on) cam.to.at = [world.hero.p[0], 1, world.hero.p[2] * 0.8]; if (world.heli && S.mode !== 2) cam.to.at = [world.heli.p[0] * 0.5, 3, world.heli.p[2] * 0.5];
+  cam.ease(dt); cam.build(W, H, side, CALM ? 0 : world.shake, world.time); view.render(world, cam, { mode: S.mode, view: S.view, slice: S.slice, arrows: S.arrows, cursor, cursorR: world.input.r });
+}
+function moveInput() {
+  const I = world.input, f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), y = cam.yaw * Math.PI / 180; I.move = [-Math.sin(y) * f + Math.cos(y) * r, -Math.cos(y) * f - Math.sin(y) * r]; I.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); I.lift = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0); if (f || r || I.lift) takeOver();
+}
+let hud = 0, burst = 4;
+function frame(now) {
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (!ready || raw <= 0) return; const dt = Math.min(raw, 0.05); if (raw < 2) fps += (1 / raw - fps) * (raw > 0.1 ? 0.3 : 0.06); fit();
+  if (flat) { if (!S.paused) flat.step(1 / 60); flat.draw(W, H, sideFrac()); return; }
+  const t = ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * 80 * dt; if (t) cam.to.yaw += t; moveInput(); let n = 0;
+  if (!S.paused) { if (world.warm > 0) { burst = raw > 0.034 ? Math.max(1, burst - 1) : Math.min(8, burst + 1); n = Math.min(burst, world.warm); acc = 0; } else { acc = Math.min(acc + dt * S.speed, 0.05); n = Math.min(2, Math.floor(acc * 60 + 0.12)); acc -= n / 60; } }
+  view.begin(); advance(n); draw(dt); view.end(); autoTune(raw); if ((hud += dt) > 0.2) { hud = 0; readout(); }
+}
+
+// ---------- 输入 ----------
+function ndc(e) { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2]; }
+function hit(e) { const [o, d] = cam.ray(...ndc(e)), p = rayHit(o, d, world.solids); return p && Math.abs(p[0]) < 31 && Math.abs(p[2]) < 19.5 ? p : null; }
+function bindInput(cv) {
+  const down = new Map(); let orbit = null, pinch = 0, lt = 0; const spot = e => { if (flat) { const r = cv.getBoundingClientRect(), [x, z] = flat.world((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); return [x, 0, z]; } return hit(e); };
+  cv.addEventListener('contextmenu', e => e.preventDefault()); cv.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+  cv.addEventListener('pointerdown', e => {
+    cv.setPointerCapture(e.pointerId); down.set(e.pointerId, e); if (down.size === 2 && !flat) { world.input.paint = null; const [a, b] = [...down.values()]; pinch = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); orbit = [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2]; return; }
+    if (e.button === 1 && !flat) { orbit = [e.clientX, e.clientY]; return; } const p = spot(e); if (!p) return; takeOver(); lt = performance.now(); if (e.button === 2) { if (world) world.input.water = p; return; } if (e.button !== 0) return; const b = flat ? flat.brush : world.input.brush; if (b === 'blast') { boom([p[0], p[1] + 1.5, p[2]]); return; } if (flat) flat.paint = [p[0], p[2]]; else { world.input.paint = p; prevPaint = p; world.input.pv = [0, 0, 0]; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (down.has(e.pointerId)) down.set(e.pointerId, e); if (orbit) { let x = e.clientX, y = e.clientY; if (down.size === 2) { const [a, b] = [...down.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); x = (a.clientX + b.clientX) / 2; y = (a.clientY + b.clientY) / 2; if (pinch) cam.to.dist = clamp(cam.to.dist * pinch / d, 10, 90); pinch = d; } cam.to.yaw -= (x - orbit[0]) * 0.32; cam.to.pitch = clamp(cam.to.pitch + (y - orbit[1]) * 0.25, 8, 88); orbit = [x, y]; return; }
+    const p = spot(e); if (!flat) cursor = e.pointerType === 'mouse' ? p : null; if (!p) return; const now = performance.now(), dt = Math.max(0.004, (now - lt) / 1000); if (flat) { if (flat.paint) { flat.pv = [clamp((p[0] - flat.paint[0]) / dt, -18, 18), clamp((p[2] - flat.paint[1]) / dt, -18, 18)]; flat.paint = [p[0], p[2]]; lt = now; } return; }
+    const I = world.input; if (I.water) I.water = p; if (I.paint) { const v = [0, 1, 2].map(i => (p[i] - I.paint[i]) / dt), s = Math.hypot(...v), k = s > 20 ? 20 / s : 1; I.pv = I.pv.map((o, i) => lerp(o, v[i] * k, 0.5)); I.paint = p; lt = now; }
+  });
+  const up = e => { down.delete(e.pointerId); orbit = null; pinch = 0; if (flat) { flat.paint = null; return; } world.input.paint = null; world.input.water = null; prevPaint = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { cursor = null; });
+  cv.addEventListener('wheel', e => { e.preventDefault(); if (!flat) cam.to.dist = clamp(cam.to.dist * Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) * 0.0011), 8, 90); }, { passive: false });
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return; if (e.code === 'Tab' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) setPanel(!S.panel); return; } keys.add(e.code); if (e.repeat) return; const d = /^(?:Digit|Numpad)([1-8])$/.exec(e.code); if (d) { loadPreset(+d[1]); return; }
+    switch (e.code) { case 'KeyV': setSolid(!S.solid); break; case 'KeyB': if (!flat) setMode((S.mode + 1) % 3); break; case 'KeyG': boom(cursor ? [cursor[0], cursor[1] + 1.5, cursor[2]] : PRESETS[S.preset - 1].blast); break; case 'KeyX': reset(); break; case 'KeyP': S.paused = !S.paused; syncUI(); break; case 'KeyL': if (!flat) setLayers({ 5: 10, 10: 20, 20: 5 }[sv.g.n]); break; case 'Space': if (e.target === document.body || e.target === cv) { e.preventDefault(); if (world && world.hero.on) { takeOver(); world.hero.dash = 0.25; } } }
+  });
+  addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); if (world) { world.input.paint = world.input.water = null; } });
+}
+
+// ---------- 启动 ----------
+function startFlat(why) {
+  document.body.classList.add('flat'); flat = new Flat($('#cpu')); buildUI(); $('#flatnote').textContent = `兼容模式：${why}，改用 CPU 求解一层水平切片。换用新版 Chrome、Edge 或 Firefox 可看到完整的多层体积效果。`; fit(); bindInput($('#cpu')); loadPreset(+Q.get('preset') || 1); $('#boot').remove(); setPanel(innerWidth > 760); ready = true; last = performance.now(); requestAnimationFrame(frame);
+}
+async function boot() {
+  const why = FORCE === 'cpu' ? '已指定 CPU 求解' : GPU.ok ? '' : GPU.why; if (why) { startFlat(why); return; }
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; const b = el('div', '', '<p>显卡暂时中断，正在恢复画面…</p>'); b.id = 'boot'; document.body.append(b); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
+  buildSolverPrograms(); buildRenderPrograms(); const bar = $('#boot i'), tip = $('#boot p');
+  for (; ;) { const n = LINKING.filter(o => !GPU.par || gl.getProgramParameter(o.p, GPU.par.COMPLETION_STATUS_KHR)).length; bar.style.transform = `scaleX(${n / LINKING.length})`; tip.textContent = `正在编译求解器 ${n}/${LINKING.length}`; await new Promise(r => setTimeout(r, 30)); if (n === LINKING.length || gl.isContextLost()) break; }
+  sv = new Solver(); world = new World(sv); view = new View(sv); LINKING.forEach(finish); CUR = null; const q = { smooth: 0, standard: 1, fine: 2 }[Q.get('q')] ?? (Q.has('q') ? clamp(+Q.get('q') | 0, 0, 2) : null); if (q !== null) { S.qi = q; S.autoQ = false; view.volScale = [0.5, 0.75, 1][q]; }
+  if ([5, 10, 20].includes(+Q.get('layers'))) S.layers = +Q.get('layers'); S.solid = world.solidOn = Q.get('solid') !== '0'; world.autoAllowed = Q.get('auto') !== '0'; buildUI(); setPanel(Q.has('panel') ? Q.get('panel') !== '0' : innerWidth > 760); side = sideFrac(); fit(); loadPreset(+Q.get('preset') || 1); if (Q.has('mode')) { setMode(clamp(+Q.get('mode') | 0, 0, 2)); cam.set(modeCam()); view.explode = S.mode === 2 ? 1 : 0; } if (Q.has('view')) { S.view = clamp(+Q.get('view') | 0, 0, 6); syncUI(); }
+  if (S.autoQ && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU.name)) eco();
+  bindInput(canvas); $('#boot').classList.add('gone'); setTimeout(() => $('#boot') && $('#boot').remove(), 500); ready = true; last = performance.now(); requestAnimationFrame(frame);
+  window.fluidLab = { S, cam, world, solver: sv, view, setMode, setLayers, setQuality, setSolid, loadPreset, reset, boom, syncUI, readout, get fps() { return fps; }, get gpuMs() { return view.gpuMs; }, step(n) { for (let i = 0; i < n; i++) advance(1); draw(1 / 60); gl.finish(); }, async run(n) { for (let i = 0; i < n; i += 2) { advance(2); if (i % 60 === 0) draw(1 / 60); await new Promise(r => setTimeout(r, 0)); } draw(1 / 60); } };
+}
+boot().catch(e => { console.error(e); if (!flat) { try { world = null; view = null; startFlat('显卡没能完成初始化'); } catch (x) { console.error(x); } } });
+})();
+</script>
+</body>
+</html>

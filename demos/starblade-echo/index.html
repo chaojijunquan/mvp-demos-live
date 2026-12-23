@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#060d15">
+  <title>星刃回响 / Starblade Echo</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="console" aria-label="星刃回响">
+    <div class="stage" id="stage" data-mode="title">
+      <canvas id="arena" width="960" height="540" tabindex="0" aria-label="星刃回响，键鼠六波战役 / Starblade Echo, six-wave keyboard and mouse arena">需要 Canvas / Canvas support required.</canvas>
+      <div class="hud-actions">
+        <button id="sound" class="sound" type="button" aria-label="音效 / Audio" aria-pressed="false">
+          <span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span id="sound-label">音效 / AUDIO</span><kbd>M</kbd>
+        </button>
+        <button id="effects" class="sound effects" type="button" aria-label="柔光减震 / Reduced FX" aria-pressed="false">
+          <span id="effects-label">特效标准 / FX</span><kbd>V</kbd>
+        </button>
+      </div>
+      <section class="panel" id="menu" aria-labelledby="heading">
+        <div id="eyebrow" class="eyebrow">近战弹幕 / BLADE ARCADE</div>
+        <h1 id="heading"><span>STARBLADE</span><em>ECHO</em></h1>
+        <p id="subtitle" class="subtitle">星刃回响</p>
+        <p id="detail" class="detail">击破六波敌群与星骸首领。 / Break six waves and defeat the Star Sovereign.</p>
+        <p id="record" class="record" hidden><b id="rank-badge"></b><span id="record-label"></span></p>
+        <p id="loadout" class="loadout" hidden></p>
+        <div class="actions" id="actions">
+          <button id="start" class="primary" type="button"><span>开始战斗 / START</span><b aria-hidden="true">↗</b></button>
+          <button id="retry" class="primary" type="button" hidden><span>再来一局 / RETRY (R)</span><b aria-hidden="true">↗</b></button>
+          <button id="endless" class="primary secondary" type="button" hidden><span>继续无尽 / ENDLESS (E)</span></button>
+          <div id="choices" class="choices" hidden>
+            <button type="button" data-choice="0"><kbd>1</kbd><span></span></button>
+            <button type="button" data-choice="1"><kbd>2</kbd><span></span></button>
+            <button type="button" data-choice="2"><kbd>3</kbd><span></span></button>
+          </div>
+        </div>
+      </section>
+      <div class="controls" id="controls" aria-label="操作 / Controls">
+        <span><kbd>WASD / ↑↓←→</kbd> 移动 / Move</span><span><kbd>鼠标 / Mouse</kbd> 瞄准 / Aim</span>
+        <span><kbd>LMB / J / Space</kbd> 斩击 / Slash</span><span><kbd>RMB / K / Shift</kbd> 冲刺 / Dash</span>
+        <span><kbd>Enter / R</kbd> 重开 / Retry</span>
+      </div>
+      <div id="announcement" role="status" class="sr-only"></div>
+    </div>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
