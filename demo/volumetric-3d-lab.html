@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>三维体积纹理流体实验室</title>
+<meta name="description" content="浏览器里实时求解的真三维烟与火：五档体素精度、三种体积存储格式、三种渲染策略、四个固定基准场景。单文件，零依赖。">
+<meta name="theme-color" content="#0b0e13">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath stroke='%2389a' d='M4 10l12-6 12 6v13l-12 6-12-6z'/%3E%3Cpath stroke='%2356c7e0' d='M4 10l12 6 12-6M16 16v13'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #0b0e13; --panel: rgba(13, 17, 22, .88); --line: rgba(170, 200, 220, .14); --line2: rgba(170, 200, 220, .26);
+  --ink: #e8eef2; --dim: #93a2ae; --a: #56c7e0; --b: #f0a24a; --num: Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink); font: 13px/1.5 "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif; -webkit-font-smoothing: antialiased }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair }
+canvas.orbit { cursor: grabbing }
+button, input, output { font: inherit; color: inherit }
+button { cursor: pointer; border: 0; background: none; padding: 0 }
+a { color: var(--a) }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px }
+kbd { display: inline-block; min-width: 18px; padding: 0 5px; margin-right: 5px; border: 1px solid var(--line2); border-radius: 4px; background: rgba(10, 14, 19, .6); font: 11px/17px var(--num); text-align: center; color: #dfe8ee; text-shadow: none }
+
+/* 画面上的文字：左上角场景名，左下角常驻读数与键位 */
+#stage { position: fixed; inset: 0 300px 0 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); transition: right .22s cubic-bezier(.2, .7, .2, 1) }
+.closed #stage { right: 0 }
+#cap { padding: 16px 22px 36px; background: linear-gradient(rgba(6, 9, 13, .66), rgba(6, 9, 13, 0)) }
+#cap h1 { display: flex; align-items: baseline; gap: 10px; margin: 0; font-size: 21px; font-weight: 600; line-height: 1.3 }
+#cap h1 b { font: 600 21px/1 var(--num); color: var(--a) }
+#cap p { margin: 3px 0 0; max-width: 44em; font-size: 13.5px; color: #d3dde4 }
+#foot { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 40px 22px 14px; background: linear-gradient(rgba(6, 9, 13, 0), rgba(6, 9, 13, .6)) }
+#hud { padding: 8px 13px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); text-shadow: none; max-width: 100% }
+#hud p { margin: 0; color: #c4d0d8 }
+#hud .big { font: 13px/1.3 var(--num); font-variant-numeric: tabular-nums }
+#hud .big b { font-size: 20px; font-weight: 600; color: #fff }
+#hud #ms { margin-left: 10px }
+#split { margin-left: 8px; color: var(--dim) }
+#info { font-size: 12.5px }
+#hud #igpu { max-width: 27em; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--b) }
+#keys { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; font-size: 12px; color: #b3c0c9 }
+#ring { position: fixed; left: 0; top: 0; z-index: 1; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 50%; pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .3) }
+
+/* 右侧控制台，与 fluid-lab.html 同一套样式 */
+#panel { position: fixed; top: 0; right: 0; bottom: 0; z-index: 3; width: 300px; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); transition: transform .22s cubic-bezier(.2, .7, .2, 1), visibility 0s }
+.closed #panel { transform: translateX(100%); visibility: hidden; transition: transform .22s cubic-bezier(.2, .7, .2, 1), visibility 0s .22s }
+#tab { position: fixed; z-index: 4; top: 50%; right: 300px; width: 20px; height: 56px; margin-top: -28px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; background: var(--panel); color: var(--dim); transition: right .22s cubic-bezier(.2, .7, .2, 1) }
+#tab:hover { color: #fff }
+#tab::before { content: ""; display: block; width: 7px; height: 7px; margin: 0 auto; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: translateX(-2px) rotate(45deg) }
+.closed #tab { right: 0 }
+.closed #tab::before { transform: translateX(2px) rotate(-135deg) }
+.top { flex: none; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; border-bottom: 1px solid var(--line) }
+.top a { font-weight: 600; text-decoration: none }
+.top a:hover { text-decoration: underline }
+.top span { font-size: 12px; color: var(--dim) }
+.body { flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 10px 14px 12px; scrollbar-width: thin; scrollbar-color: #3a4650 transparent }
+section { margin-bottom: 12px }
+section:last-child { margin-bottom: 0 }
+h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 5px; font-size: 12px; font-weight: 600; color: var(--dim) }
+.link { font-size: 12px; font-weight: 400; color: var(--a) }
+.link:hover { text-decoration: underline }
+.link:disabled { color: var(--dim); text-decoration: none; cursor: default }
+.seg { display: flex; gap: 4px; flex-wrap: wrap }
+.seg button, .seg a { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px; border-radius: 6px; background: rgba(170, 200, 220, .08); color: #cbd6dd; font-size: 12.5px; line-height: 28px; text-align: center; text-decoration: none; white-space: nowrap; transition: background .12s }
+.seg button:hover, .seg a:hover { background: rgba(170, 200, 220, .18); color: #fff }
+.seg button.on { background: #1b7f97; color: #fff }
+.seg button:disabled { opacity: .35; cursor: not-allowed; background: rgba(170, 200, 220, .08) }
+#scenes button { flex: 1 0 46%; padding-left: 8px; text-align: left }
+#scenes i { margin-right: 6px; font: 600 12px/1 var(--num); color: var(--a) }
+#scenes .on i { color: #fff }
+#tiers { display: grid; gap: 4px }
+#tiers button { display: grid; grid-template-columns: 26px 1fr auto; align-items: baseline; padding: 5px 10px 6px; border-radius: 7px; background: rgba(170, 200, 220, .08); text-align: left; transition: background .12s }
+#tiers button:hover { background: rgba(170, 200, 220, .18) }
+#tiers button.on { background: #1b7f97 }
+#tiers b { font: 600 15px/1.25 var(--num); color: var(--a) }
+#tiers strong { font-size: 13.5px; font-weight: 600; line-height: 1.35; color: var(--ink) }
+#tiers em { font: 12.5px/1 var(--num); color: var(--ink); font-variant-numeric: tabular-nums }
+#tiers span { grid-column: 2 / 4; font: 12px/1.35 var(--num); color: #a9b7c1; font-variant-numeric: tabular-nums }
+#tiers .on b, #tiers .on strong, #tiers .on em { color: #fff }
+#tiers .on span { color: #d9eef4 }
+.row { display: grid; grid-template-columns: 56px 1fr 62px; align-items: center; gap: 8px; height: 22px; font-size: 12.5px; color: #cbd6dd }
+.row output { font: 12.5px/1 var(--num); text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap }
+#brushrow { margin-top: 5px }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; margin: 0; background: none; cursor: pointer; --p: 0% }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--a) var(--p), rgba(170, 200, 220, .22) 0) }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 13px; height: 13px; margin-top: -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .4) }
+input[type=range]::-moz-range-track { height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--a) var(--p), rgba(170, 200, 220, .22) 0) }
+input[type=range]::-moz-range-thumb { width: 13px; height: 13px; border: 0; border-radius: 50%; background: #fff }
+#versus { width: 100%; margin-bottom: 6px; border-collapse: collapse; font-size: 12.5px; color: #cbd6dd }
+#versus td { padding: 3px 0; border-top: 1px solid var(--line) }
+#versus tr:first-child td { border-top: 0 }
+#versus td:last-child { font: 12.5px/1.4 var(--num); text-align: right; color: var(--ink); font-variant-numeric: tabular-nums }
+#versus td.none:last-child { font-family: inherit; color: var(--dim) }
+#versus small { display: block; font: 11.5px/1.4 "Segoe UI", "Microsoft YaHei UI", sans-serif; color: var(--b) }
+.hint { margin: 6px 0 0; font-size: 12px; line-height: 1.5; color: var(--dim) }
+.acts { flex: none; display: flex; gap: 6px; padding: 9px 14px; border-top: 1px solid var(--line) }
+.acts button { flex: 1; height: 36px; border-radius: 7px; background: rgba(170, 200, 220, .10); font-size: 12.5px; font-weight: 600; white-space: nowrap }
+.acts button:hover { background: rgba(170, 200, 220, .22) }
+.acts #run { flex: 1.75; background: #b2571a; color: #fff; font-size: 13.5px }
+.acts #run:hover { background: #cf6a22 }
+.acts button.on { background: #1b7f97 }
+.acts kbd { margin: 0 0 0 5px; background: none; border-color: rgba(255, 255, 255, .28) }
+
+/* 实测卡片。实测期间压暗画面，切回原档后再亮起来 */
+#dim { position: fixed; inset: 0; z-index: 5; background: rgba(6, 9, 13, .62); opacity: 0; pointer-events: none; transition: opacity .35s }
+.testing #dim { opacity: 1; pointer-events: auto }
+#card { position: fixed; z-index: 6; top: 45%; left: calc((100% - 300px) / 2); width: min(650px, calc(100% - 340px)); max-height: calc(90% - 12px); overflow: auto; padding: 18px 20px 16px; border: 1px solid var(--line2); border-radius: 12px; background: rgba(13, 17, 22, .96); box-shadow: 0 18px 50px rgba(0, 0, 0, .5); transform: translate(-50%, -50%) }
+.closed #card { left: 50%; width: min(650px, calc(100% - 24px)) }
+.testing #shut { visibility: hidden }
+#card header { display: flex; align-items: baseline; justify-content: space-between }
+#card h2 { font-size: 18px; color: var(--ink) }
+#shut { width: 28px; height: 28px; border-radius: 6px; font-size: 20px; line-height: 26px; color: var(--dim) }
+#shut:hover { background: rgba(170, 200, 220, .16); color: #fff }
+#state { display: flex; align-items: center; gap: 8px; min-height: 20px; margin: 0 0 10px; color: #c4d0d8 }
+#state.wait::before { content: ""; flex: none; width: 12px; height: 12px; border: 2px solid var(--line2); border-top-color: var(--a); border-radius: 50%; animation: spin .8s linear infinite }
+@keyframes spin { to { transform: rotate(1turn) } }
+#sheet { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums }
+#sheet th { padding: 0 0 5px 8px; font-size: 12px; font-weight: 400; text-align: right; color: var(--dim); white-space: nowrap }
+#sheet td { padding: 6px 0 6px 8px; border-top: 1px solid var(--line); font-family: var(--num); text-align: right; white-space: nowrap }
+#sheet th:first-child, #sheet td:first-child { padding-left: 0; text-align: left; font-family: inherit }
+#sheet td b { margin-right: 6px; font: 600 14px/1 var(--num); color: var(--a) }
+#sheet .now td { color: #fff; background: rgba(86, 199, 224, .10) }
+#sheet .off td { color: var(--dim) }
+#sheet .note { font-family: inherit; color: var(--b) }
+#picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px }
+#picks button { padding: 9px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: rgba(170, 200, 220, .06); text-align: left }
+#picks button:hover:enabled { border-color: var(--a) }
+#picks button:disabled { cursor: default }
+#picks span { display: block; font-size: 12px; color: var(--dim) }
+#picks strong { display: block; margin: 1px 0; font-size: 16px; font-weight: 600; color: #fff }
+#picks .sweet { border-color: rgba(240, 162, 74, .6) }
+#picks .sweet strong { color: var(--b) }
+#card footer { display: flex; align-items: center; gap: 8px; margin-top: 12px }
+#card footer button { height: 34px; padding: 0 16px; border-radius: 7px; background: rgba(170, 200, 220, .12); font-weight: 600 }
+#card footer button:hover { background: rgba(170, 200, 220, .24) }
+#card footer #copy { background: #1b7f97; color: #fff }
+#card footer #copy:hover { background: #2394af }
+
+/* 启动进度与能力不足说明 */
+#boot { position: fixed; inset: 0; z-index: 8; display: grid; place-content: center; background: var(--bg); color: var(--dim); transition: opacity .3s }
+#boot.gone { opacity: 0; pointer-events: none }
+#nogl { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; padding: 24px; background: radial-gradient(120% 90% at 50% 0, #1a2430, var(--bg) 70%); overflow: auto }
+#nogl div { max-width: 34em; padding: 26px 28px 24px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel) }
+#nogl h1 { margin: 0 0 8px; font-size: 21px; font-weight: 600; line-height: 1.35 }
+#nogl p { margin: 0 0 12px; font-size: 14px; line-height: 1.7; color: #d3dde4 }
+#nogl .go { display: inline-block; margin: 6px 16px 0 0; padding: 9px 16px; border-radius: 8px; background: #1b7f97; color: #fff; font-weight: 600; text-decoration: none }
+#nogl .go:hover { background: #2394af }
+.bare #stage, .bare #panel, .bare #tab, .bare #ring, .bare #card, .bare #dim { display: none }
+@media (max-width: 760px) {
+  #stage, .closed #stage { right: 0 }
+  #cap { padding: 12px 64px 28px 14px }
+  #cap h1, #cap h1 b { font-size: 18px }
+  #cap p { font-size: 12.5px }
+  #foot { padding: 30px 12px 12px }
+  #keys { display: none }
+  body:not(.closed) #foot { visibility: hidden }
+  #panel { top: auto; left: 0; width: auto; height: min(64vh, 520px); border-left: 0; border-top: 1px solid var(--line2); border-radius: 14px 14px 0 0 }
+  .closed #panel { transform: translateY(100%) }
+  #tab, .closed #tab { top: 14px; right: 12px; width: 40px; height: 40px; margin: 0; border: 1px solid var(--line); border-radius: 10px }
+  #tab::before, .closed #tab::before { width: 16px; height: 12px; border-width: 1.5px 0; transform: none; box-shadow: inset 0 5px 0 -3.5px currentColor }
+  #card, .closed #card { left: 50%; width: calc(100% - 20px); padding: 14px 14px 12px }
+  #sheet .wide { display: none }
+  #picks { grid-template-columns: 1fr }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0s !important } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ring" hidden></div>
+<div id="stage">
+  <header id="cap"><h1><b id="no"></b><span id="name"></span></h1><p id="see"></p></header>
+  <div id="foot">
+    <div id="hud">
+      <p class="big"><b id="fps">—</b> FPS <b id="ms">—</b> ms<span id="split"></span></p>
+      <p id="info"></p>
+      <p id="igpu" hidden>当前浏览器在用核显。Windows 设置 → 系统 → 屏幕 → 显示卡，把浏览器设为高性能，可换到独显。</p>
+    </div>
+    <p id="keys"><span><kbd>左键</kbd>画笔</span><span><kbd>右键</kbd>转视角</span><span><kbd>滚轮</kbd>缩放</span><span><kbd>1–4</kbd>场景</span><span><kbd>C</kbd>回到固定机位</span></p>
+  </div>
+</div>
+<button id="tab" type="button" aria-controls="panel" aria-label="控制台"></button>
+<aside id="panel" aria-label="控制台">
+  <div class="top"><a href="../index.html">← 返回大厅</a><span>三维体积流体</span></div>
+  <div class="body">
+    <section><h2>基准场景</h2><div class="seg" id="scenes"></div></section>
+    <section><h2>体素精度<button class="link" id="auto" type="button"></button></h2><div id="tiers"></div></section>
+    <section><h2>体积存储格式<button class="link" id="storeback" type="button">跟随档位</button></h2><div class="seg" id="stores"></div></section>
+    <section><h2>渲染策略<button class="link" id="drawback" type="button">跟随档位</button></h2><div class="seg" id="draws"></div></section>
+    <section><h2>左键画笔<button class="link" id="noball" type="button" hidden>拿走小球</button></h2><div class="seg" id="brushes"></div><div id="brushrow"></div></section>
+    <section><h2>物理与外观<button class="link" id="undo" type="button">恢复默认</button></h2><div id="params"></div></section>
+    <section><h2>新旧方案对照</h2>
+      <table id="versus"><tbody></tbody></table>
+      <div class="seg"><a href="fluid-lab.html?legacy=1" target="_blank" rel="noopener">打开旧参数版</a><a href="fluid-lab.html" target="_blank" rel="noopener">打开优化后版</a></div>
+      <p class="hint">在旧页面跑几秒，本机毫秒会自动记到这里。两页场景不同，只对照每帧开销。</p>
+    </section>
+  </div>
+  <div class="acts"><button id="run" type="button">一键实测 5 档</button><button id="reset" type="button">重置<kbd>X</kbd></button><button id="pause" type="button">暂停<kbd>P</kbd></button></div>
+</aside>
+<div id="dim"></div>
+<div id="card" role="dialog" aria-labelledby="cardt" hidden>
+  <header><h2 id="cardt"></h2><button id="shut" type="button" aria-label="关闭">×</button></header>
+  <p id="state" aria-live="polite"></p>
+  <table id="sheet"><thead></thead><tbody></tbody></table>
+  <div id="picks"></div>
+  <p class="hint" id="source"></p>
+  <footer><button id="copy" type="button">复制结果</button><button id="again" type="button">再测一次</button></footer>
+</div>
+<div id="boot"><p>正在准备…</p></div>
+<main id="nogl" hidden><div>
+  <h1>这台设备跑不了三维体积版</h1>
+  <p id="why"></p>
+  <p>三维体积求解需要显卡能写入半精度浮点纹理。可以换用新版 Chrome、Edge 或 Firefox，或在浏览器设置里打开硬件加速后重试。也可以先看不依赖显卡的简化版。</p>
+  <a class="go" href="fluid-lab.html?force=cpu">打开 CPU 简化版</a><a href="../index.html">返回大厅</a>
+</div></main>
+<noscript><p style="position:fixed;inset:0;display:grid;place-content:center;z-index:10;background:#0b0e13">这个页面需要开启 JavaScript。</p></noscript>
+<script>
+'use strict';
+(() => {
+// ============================================================================
+// 一、常量：体积域、五档网格、存储格式
+// ============================================================================
+/** 体积域：最小角与尺寸，单位米。纹理轴与世界轴同序（X、Y 向上、Z），切片沿 Z */
+const DOM = { min: [-12, 0, -8], size: [24, 16, 16] };
+
+/** v 为速度格，ratio 为标量格相对速度格的倍数，mac 表示标量也用 MacCormack，px 为画布像素上限 */
+const TIERS = [
+  { id: 0, name: '极速', v: [48, 32, 32],  ratio: 1, mac: false, steps: 64,  store: 'rgb10',   draw: 'half', px: 0.9e6 },
+  { id: 1, name: '轻量', v: [48, 32, 32],  ratio: 2, mac: false, steps: 96,  store: 'rgb10',   draw: 'half', px: 1.2e6 },
+  { id: 2, name: '甜点', v: [72, 48, 48],  ratio: 2, mac: true,  steps: 128, store: 'rgb10',   draw: 'half', px: 1.2e6 },
+  { id: 3, name: '精致', v: [96, 64, 64],  ratio: 2, mac: true,  steps: 192, store: 'rgb10',   draw: 'half', px: 1.6e6 },
+  { id: 4, name: '极致', v: [120, 80, 80], ratio: 2, mac: true,  steps: 256, store: 'rgba16f', draw: 'full', px: 2.3e6 },
+];
+
+/** 标量的三种存储。q 为量化级数（0 表示浮点，不抖动），enc 为编码倍率：存储值 × enc = 物理值 */
+const STORES = {
+  rgba8:   { name: 'RGBA8',    q: 255,  enc: [2, 4, 2], bytes: 4 },
+  rgb10:   { name: 'RGB10_A2', q: 1023, enc: [2, 4, 2], bytes: 4 },
+  rgba16f: { name: 'RGBA16F',  q: 0,    enc: [1, 1, 1], bytes: 8 },
+};
+const DRAWS = { half: '半分步进', full: '全分步进', sheets: '面片堆叠' };
+const MAX_SOL = 12, MAX_SRC = 16;
+
+// 多重网格常数。粗级修正量用常量插值，系数每级乘 0.44 才能收敛，取 0.25 会发散
+const COARSE = 0.44, PRE = 1, POST = 2, BOTTOM = 10, OMEGA = 1.15, OMEGA_BOTTOM = 1.5;
+
+// ============================================================================
+// 二、着色器：求解
+// ============================================================================
+const VS_FULL = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0); }`;
+
+const G_HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp sampler2D; precision highp sampler2DShadow;
+uniform int uK;                              // 正在写的切片号
+uniform ivec3 uN;                            // 速度格数
+uniform float uH, uDt, uT;                   // 速度格边长、步长、时间
+uniform sampler3D tV, tF, tO, tS, tG, tN;    // 速度、正向平流结果、开度、标量、光照、噪声
+uniform vec3 uEnc;                           // 标量编码倍率
+#define N1 vec3(uN + 1)
+const vec3 DMIN = vec3(-12.0, 0.0, -8.0), DS = vec3(24.0, 16.0, 16.0);
+// 写进 16 位浮点前先就近舍入到 10 位尾数。Direct3D 写半浮点时是向零截断，每步少一点，几百步后会丢掉一成的烟和动量
+vec4 r16(vec4 v) { return uintBitsToFloat((floatBitsToUint(v) + 0x1000u) & 0xFFFFE000u); }
+`;
+
+// 障碍：0 球，1 竖柱，2 盒。uSolN.x 是总数，uSolN.y 是可拖动小球的序号（-1 表示没有）
+const G_SOLIDS = `
+layout(std140) uniform Solids { ivec4 uSolN; vec4 uBallV; vec4 uSolA[${MAX_SOL}]; vec4 uSolB[${MAX_SOL}]; };
+float sdShape(int i, vec3 p) {
+  vec3 q = p - uSolA[i].xyz, b = uSolB[i].xyz; int t = int(uSolA[i].w + 0.5);
+  if (t == 0) return length(q) - b.x;
+  vec3 d = t == 1 ? vec3(length(q.xz) - b.x, abs(q.y) - b.y, -1e3) : abs(q) - b;
+  return min(max(d.x, max(d.y, d.z)), 0.0) + length(max(d, 0.0));
+}
+// 整体外扩 0.1 毫米：障碍表面正好落在网格面上时，内外判断不会来回抖
+float sdAll(vec3 p) { float d = 1e3; for (int i = 0; i < uSolN.x; i++) d = min(d, sdShape(i, p)); return d - 1e-4; }
+// 封闭面带的速度：只有紧贴可拖动小球、且不属于其余静止障碍的面才跟着小球走
+vec3 solidVel(vec3 p) {
+  if (uSolN.y < 0) return vec3(0.0);
+  float b = sdShape(uSolN.y, p); if (b > uH) return vec3(0.0);
+  for (int i = 0; i < uSolN.x; i++) if (i != uSolN.y && sdShape(i, p) < min(b, 0.5 * uH)) return vec3(0.0);
+  return uBallV.xyz;
+}
+`;
+
+// 六个面全部封死才算固体格。不能用格子的体积开度判断：体积几乎占满但迎风面还开着的格子会一直吞烟
+const G_CLOSED = `
+bool closed(ivec3 c) { vec3 a = texelFetch(tO, c, 0).rgb; return a.r + a.g + a.b + texelFetch(tO, c + ivec3(1, 0, 0), 0).r + texelFetch(tO, c + ivec3(0, 1, 0), 0).g + texelFetch(tO, c + ivec3(0, 0, 1), 0).b < 1e-5; }
+`;
+
+// 速度三个分量存在各自的面上（交错网格）。q 的单位是速度格，e 选分量
+const G_VEL = `
+float smp(sampler3D t, vec3 q, vec3 e) {
+  q = mix(clamp(q, vec3(0.5), vec3(uN) - 0.5), clamp(q, vec3(0.0), vec3(uN)), e);
+  return dot(textureLod(t, (q + 0.5 * e) / N1, 0.0).rgb, e);
+}
+vec3 velAt(vec3 q) { return vec3(smp(tV, q, vec3(1, 0, 0)), smp(tV, q, vec3(0, 1, 0)), smp(tV, q, vec3(0, 0, 1))); }
+vec3 back(vec3 q) { float k = uDt / uH; return q - k * velAt(q - 0.5 * k * velAt(q)); }   // 二阶回溯
+// 回溯点 r 与前推位移 d 必须同为二阶。前推若只用一阶，两条轨迹对不上，MacCormack 会把差值当误差加回去，等于反向扩散，尾迹能量会一直涨
+void trace(vec3 q, out vec3 r, out vec3 d) { float k = uDt / uH; vec3 v = velAt(q); r = q - k * velAt(q - 0.5 * k * v); d = k * velAt(q + 0.5 * k * v); }
+`;
+
+// 发射器：A = 位置与半径，B = 甲、温度、乙，C = 目标速度与拉力，D = 推力加速度
+const G_SOURCES = `
+layout(std140) uniform Sources { ivec4 uSrcN; vec4 uSrcA[${MAX_SRC}]; vec4 uSrcB[${MAX_SRC}]; vec4 uSrcC[${MAX_SRC}]; vec4 uSrcD[${MAX_SRC}]; };
+`;
+
+// 压力存在二维图集里：每个 Z 切片是一块，uL / uC 是本级与下一级的（nx, ny, nz, 每行块数）
+const G_ATLAS = `
+uniform ivec4 uL, uC; uniform sampler2D tP, tR, tQ; uniform vec4 uX;      // uX = 系数 1/h²、-、松弛、颜色
+const ivec3 X = ivec3(1, 0, 0), Y = ivec3(0, 1, 0), Z = ivec3(0, 0, 1);
+ivec2 at(ivec3 c, ivec4 L) { return ivec2(c.x + L.x * (c.z % L.w), c.y + L.y * (c.z / L.w)); }
+ivec3 cell(ivec4 L) { ivec2 f = ivec2(gl_FragCoord.xy), t = f / L.xy; return ivec3(f - t * L.xy, t.y * L.w + t.x); }
+float P(ivec3 c) { return any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, uL.xyz)) ? 0.0 : texelFetch(tP, at(c, uL), 0).r; }   // 域外压力为 0，即开放边界
+vec2 sten(ivec3 c) {                                                     // x = 邻居加权和，y = 对角系数
+  vec4 a = texelFetch(tO, c, 0); float E = texelFetch(tO, c + X, 0).r, N = texelFetch(tO, c + Y, 0).g, U = texelFetch(tO, c + Z, 0).b;
+  return vec2(a.r * P(c - X) + E * P(c + X) + a.g * P(c - Y) + N * P(c + Y) + a.b * P(c - Z) + U * P(c + Z), a.r + E + a.g + N + a.b + U);
+}
+`;
+
+// 开度：rgb 是三个负向面的开口比例，a 是格子里流体的体积比例。远离障碍表面的格子直接判定，只有边界格做细分采样
+const FS_SOLID = G_HEAD + G_SOLIDS + `out vec4 o;
+float hit(vec3 g) { return step(sdAll(DMIN + g * uH), 0.0); }
+float snap(float v) { return v < 0.06 ? 0.0 : v > 0.94 ? 1.0 : v; }        // 极小的缝当作封死，避免压力矩阵病态
+void main() {
+  vec3 g = vec3(floor(gl_FragCoord.xy), uK); float d = sdAll(DMIN + (g + 0.5) * uH);
+  if (abs(d) > 0.9 * uH) o = vec4(step(0.0, d));
+  else {
+    vec4 s = vec4(0.0);
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) {
+      vec2 a = (vec2(i, j) + 0.5) * 0.25;
+      s.r += hit(g + vec3(0.0, a)); s.g += hit(g + vec3(a.x, 0.0, a.y)); s.b += hit(g + vec3(a, 0.0));
+      for (int k = 0; k < 4; k++) s.a += hit(g + vec3(a, (float(k) + 0.5) * 0.25)) * 0.25;
+    }
+    s /= 16.0; o = vec4(snap(1.0 - s.r), snap(1.0 - s.g), snap(1.0 - s.b), 1.0 - s.a);
+  }
+  if (g.y < 0.5) o.g = 0.0;                                                // 地面封死
+}`;
+
+// 粗一级的开度：每个粗面取四个细面的平均
+const FS_COARSE = G_HEAD + `out vec4 o;
+void main() {
+  ivec3 g = ivec3(gl_FragCoord.xy, uK) * 2; o = vec4(0.0, 0.0, 0.0, 1.0);
+  for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) {
+    o.r += texelFetch(tO, min(g + ivec3(0, i, j), uN), 0).r * 0.25;
+    o.g += texelFetch(tO, min(g + ivec3(i, 0, j), uN), 0).g * 0.25;
+    o.b += texelFetch(tO, min(g + ivec3(i, j, 0), uN), 0).b * 0.25;
+  }
+}`;
+
+// 速度第一步：半拉格朗日正向平流
+const FS_VELF = G_HEAD + G_VEL + `out vec4 o;
+void main() {
+  vec3 g = vec3(floor(gl_FragCoord.xy), uK) + 0.5;
+  o = r16(vec4(smp(tV, back(g - vec3(0.5, 0, 0)), vec3(1, 0, 0)), smp(tV, back(g - vec3(0, 0.5, 0)), vec3(0, 1, 0)), smp(tV, back(g - vec3(0, 0, 0.5)), vec3(0, 0, 1)), 0.0));
+}`;
+
+// 速度第二步：MacCormack 修正并按上游 8 个邻居截断，再加浮力、来流海绵层与发射器
+const FS_VELM = G_HEAD + `const float WALL = 4.0;   // 壁面摩擦强度，1/秒
+` + G_SOLIDS + G_SOURCES + G_VEL + `out vec4 o; uniform vec3 uWind, uBeta;
+float comp(ivec3 g, vec3 e, float A) {
+  vec3 q = vec3(g) + 0.5 - 0.5 * e, p = q * uH;
+  if (A <= 0.0) return g.y == 0 && e.y > 0.5 ? 0.0 : dot(solidVel(DMIN + p), e);
+  vec3 r, d; trace(q, r, d);
+  float f = dot(texelFetch(tF, g, 0).rgb, e), b = smp(tF, q + d, e), v0 = dot(texelFetch(tV, g, 0).rgb, e), x = f + 0.5 * (v0 - b);
+  ivec3 i = ivec3(floor(clamp(r - 0.5 + 0.5 * e, vec3(0.0), vec3(uN) - 1.0))); float lo = 1e9, hi = -1e9;
+  for (int m = 0; m < 8; m++) { float w = dot(texelFetch(tV, min(i + ivec3(m & 1, (m >> 1) & 1, m >> 2), uN - 1 + ivec3(e)), 0).rgb, e); lo = min(lo, w); hi = max(hi, w); }
+  x = clamp(x, lo, hi);
+  if (any(lessThan(r, vec3(0.0))) || any(greaterThan(r, vec3(uN)))) x = dot(uWind, e);          // 从域外流进来的是环境风
+  if (e.y > 0.5) x += uDt * dot(uBeta, textureLod(tS, q / vec3(uN), 0.0).rgb * uEnc);
+  vec3 z = min(p, DS - p); float ed = min(z.x, min(z.z, DS.y - p.y));                           // 四周与顶部 1.5 米的海绵层
+  x = mix(x, dot(uWind, e), clamp(1.0 - ed / 1.5, 0.0, 1.0) * (1.0 - exp(-uDt * 8.0)));
+  for (int n = 0; n < uSrcN.x; n++) {
+    vec3 k = (DMIN + p - uSrcA[n].xyz) / uSrcA[n].w; float w = 1.0 - dot(k, k); if (w <= 0.0) continue;
+    x += uDt * dot(uSrcD[n].xyz, e) * w; x = mix(x, dot(uSrcC[n].xyz, e), (1.0 - exp(-uDt * uSrcC[n].w)) * sqrt(w));
+  }
+  // 壁面摩擦：半封闭的面按开口比例受阻。没有它，障碍边缘只开一条缝的格子会连成无阻力的窄道，速度越积越大，再把能量灌进尾迹
+  if (A < 1.0) x = mix(g.y == 0 && e.y > 0.5 ? 0.0 : dot(solidVel(DMIN + p), e), x, exp(-uDt * WALL * (1.0 - A) / A));
+  return clamp(x, -40.0, 40.0);
+}
+void main() { ivec3 g = ivec3(gl_FragCoord.xy, uK); vec4 A = texelFetch(tO, g, 0); o = r16(vec4(comp(g, vec3(1, 0, 0), A.r), comp(g, vec3(0, 1, 0), A.g), comp(g, vec3(0, 0, 1), A.b), 0.0)); }`;
+
+// 散度：通量 = 开度 · 流体速度 + (1 - 开度) · 固体速度
+const FS_DIV = G_HEAD + G_SOLIDS + G_CLOSED + G_ATLAS + `out vec4 o;
+float flux(ivec3 c, vec3 e) {
+  float A = dot(texelFetch(tO, c, 0).rgb, e), f = A * dot(texelFetch(tV, c, 0).rgb, e);
+  if (uSolN.y >= 0 && A < 1.0 && !(c.y == 0 && e.y > 0.5)) f += (1.0 - A) * dot(solidVel(DMIN + (vec3(c) + 0.5 - 0.5 * e) * uH), e);
+  return f;
+}
+void main() {
+  ivec3 c = cell(uL); o = vec4(0.0); if (c.z >= uL.z || closed(c)) return;
+  o.r = (flux(c + X, vec3(X)) - flux(c, vec3(X)) + flux(c + Y, vec3(Y)) - flux(c, vec3(Y)) + flux(c + Z, vec3(Z)) - flux(c, vec3(Z))) / uH;
+}`;
+
+// 红黑松弛：每次只更新一种颜色，另一种原样抄过去
+const FS_RB = G_HEAD + G_ATLAS + `out vec4 o;
+void main() {
+  ivec3 c = cell(uL); o = vec4(0.0); if (c.z >= uL.z) return; float p = texelFetch(tP, ivec2(gl_FragCoord.xy), 0).r;
+  if (((c.x + c.y + c.z) & 1) != int(uX.w)) { o.r = p; return; }
+  vec2 s = sten(c); if (s.y < 1e-5) return;
+  o.r = mix(p, (s.x - texelFetch(tR, ivec2(gl_FragCoord.xy), 0).r / uX.x) / s.y, uX.z);
+}`;
+// 残差限制到粗级（8 个细格平均）
+const FS_RESTR = G_HEAD + G_ATLAS + `out vec4 o;
+void main() {
+  ivec3 g = cell(uC); o = vec4(0.0); if (g.z >= uC.z) return;
+  for (int m = 0; m < 8; m++) { ivec3 c = g * 2 + ivec3(m & 1, (m >> 1) & 1, m >> 2); vec2 s = sten(c); if (s.y > 1e-5) o.r += 0.125 * (texelFetch(tR, at(c, uL), 0).r - uX.x * (s.x - s.y * P(c))); }
+}`;
+// 粗级修正量加回细级
+const FS_PROLO = G_HEAD + G_ATLAS + `out vec4 o;
+void main() { ivec3 c = cell(uL); o = vec4(0.0); if (c.z >= uL.z) return; vec2 s = sten(c); o.r = s.y < 1e-5 ? 0.0 : P(c) + texelFetch(tQ, at(c / 2, uC), 0).r; }`;
+// 残差（只供测试读回）
+const FS_RESID = G_HEAD + G_ATLAS + `out vec4 o;
+void main() { ivec3 c = cell(uL); o = vec4(0.0); if (c.z >= uL.z) return; vec2 s = sten(c); float f = texelFetch(tR, at(c, uL), 0).r; if (s.y >= 1e-5) o = vec4(f - uX.x * (s.x - s.y * P(c)), f, 0.0, 0.0); }`;
+
+// 投影：减去压力梯度；完全封闭的面取固体速度
+const FS_PROJ = G_HEAD + G_SOLIDS + G_ATLAS + `out vec4 o;
+void main() {
+  ivec3 c = ivec3(gl_FragCoord.xy, uK); vec4 A = texelFetch(tO, c, 0), v = texelFetch(tV, c, 0); float p = P(c);
+  o = r16(vec4(A.r > 0.0 ? v.r - (p - P(c - X)) / uH : v.r, A.g > 0.0 ? v.g - (p - P(c - Y)) / uH : v.g, A.b > 0.0 ? v.b - (p - P(c - Z)) / uH : v.b, 0.0));
+}`;
+
+// 量化写出：floor(v·Q + h) / Q，h 为 [0,1) 随机数，期望值等于原值。接近 0 的值也照抖，否则会丢烟
+const G_WRITE = `
+uniform float uQ, uFrame;
+float hash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+vec4 store(vec3 v, vec3 cell) {
+  v /= uEnc; if (uQ < 0.5) return r16(vec4(v, 0.0));
+  float h = hash(cell + uFrame * 7.13); return vec4(floor(clamp(v, 0.0, 1.0) * uQ + fract(h + vec3(0.0, 0.382, 0.618))) / uQ, 0.0);
+}
+`;
+// 标量：r = 介质甲，g = 温度，b = 介质乙。FWD 只做正向平流，MC 再做修正
+const FS_SCAL = G_HEAD + G_CLOSED + G_SOURCES + G_VEL + G_WRITE + `out vec4 o; uniform float uR; uniform vec3 uFade; uniform float uCool;
+void main() {
+  vec3 g = vec3(floor(gl_FragCoord.xy), uK) + 0.5, q = g / uR, n = vec3(uN), r, d;
+#ifdef MC
+  trace(q, r, d);
+#else
+  r = back(q);
+#endif
+#ifdef FWD
+  // 取样点逐帧正负交替偏 0.05 个体素，平均位移为零，等效于极小的扩散。没有它，间距两个体素的条纹不会衰减，横风里会拉成梳子状横纹
+  r += (mod(uFrame, 2.0) < 0.5 ? 0.05 : -0.05) / uR * vec3(1.0, 1.0, -1.0); o = textureLod(tS, r / n, 0.0); o = uQ < 0.5 ? r16(o) : floor(o * uQ + 0.5) / uQ;   // 自己舍入：有的显卡写 8 / 10 位时进位点偏到 0.53，几百步后会丢一成烟
+#else
+  vec3 s;
+#ifdef MC
+  vec3 f = texelFetch(tF, ivec3(g), 0).rgb; s = f + 0.5 * (texelFetch(tS, ivec3(g), 0).rgb - textureLod(tF, (q + d) / n, 0.0).rgb);
+  ivec3 i = ivec3(floor(clamp(r * uR - 0.5, vec3(0.0), n * uR - 2.0))); vec3 lo = vec3(1e9), hi = -lo;
+  for (int m = 0; m < 8; m++) { vec3 w = texelFetch(tS, i + ivec3(m & 1, (m >> 1) & 1, m >> 2), 0).rgb; lo = min(lo, w); hi = max(hi, w); }
+  s = mix(f, s, vec3(greaterThanEqual(s, lo)) * vec3(lessThanEqual(s, hi)));                      // 修正后越出上游范围的通道退回一阶结果
+#else
+  s = textureLod(tS, r / n, 0.0).rgb;
+#endif
+  if (any(lessThan(r, vec3(0.0))) || any(greaterThan(r, n))) s = vec3(0.0);                      // 域外流进来的是干净空气
+  s *= uEnc; s *= exp(-uDt * uFade); s.g /= pow(1.0 + uDt * uCool * s.g * s.g * s.g, 1.0 / 3.0);   // 消散；温度另按四次方辐射冷却
+  vec3 p = DMIN + q * uH;
+  for (int m = 0; m < uSrcN.x; m++) {
+    vec3 k = p - uSrcA[m].xyz; float l = length(k) / uSrcA[m].w; if (l > 1.0) continue;
+    float nz = textureLod(tN, p * 0.17 - vec3(0.0, uT * 0.8, 0.0), 0.0).r;                        // 出口边缘随噪声参差，避免完全对称
+    s = max(s, uSrcB[m].rgb * smoothstep(1.0, 0.5, l + 0.5 * (0.5 - nz)));
+  }
+  if (closed(ivec3(q))) s = vec3(0.0);
+  o = store(s, g);
+#endif
+}`;
+
+// 换档搬运：按归一化坐标三线性重采样。此处 uN 是旧速度格数
+const FS_MOVEV = G_HEAD + G_VEL + `out vec4 o; uniform vec3 uTo;
+float take(vec3 g, vec3 e) { return smp(tV, (g + 0.5 - 0.5 * e) / uTo * vec3(uN), e); }
+void main() { vec3 g = vec3(floor(gl_FragCoord.xy), uK); o = r16(vec4(take(g, vec3(1, 0, 0)), take(g, vec3(0, 1, 0)), take(g, vec3(0, 0, 1)), 0.0)); }`;
+const FS_MOVES = G_HEAD + G_WRITE + `out vec4 o; uniform vec3 uTo, uOldEnc; uniform float uLod;
+void main() { vec3 g = vec3(gl_FragCoord.xy, float(uK) + 0.5); o = store(textureLod(tS, g / uTo, uLod).rgb * uOldEnc, g); }`;
+// 初始流场：环境风加一点大尺度扰动。扰动按世界坐标取噪声，各档一致，用来打破完全对称，让圆柱尽早开始甩涡
+const FS_WIND = G_HEAD + `out vec4 o; uniform vec3 uWind; uniform float uStir;
+void main() { vec3 p = vec3(floor(gl_FragCoord.xy), uK) * uH * 0.045; o = r16(vec4(uWind + uStir * (vec3(textureLod(tN, p, 0.0).r, textureLod(tN, p + 0.31, 0.0).r, textureLod(tN, p + 0.67, 0.0).r) - 0.5), 0.0)); }`;
+const FS_DECODE = G_HEAD + `out vec4 o; void main() { o = vec4(texelFetch(tS, ivec3(gl_FragCoord.xy, uK), 0).rgb * uEnc, 1.0); }`;   // 只供测试读回
+
+// 可平铺的 32³ 三维噪声
+const FS_NOISE = G_HEAD + `out vec4 o;
+float h(ivec3 p, int m) { p = p & (m - 1); uint n = uint(p.x + p.y * 16 + p.z * 256 + m * 4096); n = n * 747796405u + 2891336453u; n = ((n >> ((n >> 28) + 4u)) ^ n) * 277803737u; return float((n >> 22) ^ n) / 4294967295.0; }
+float vn(vec3 p, int m) { p *= float(m); ivec3 i = ivec3(floor(p)); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f); float r = 0.0; for (int k = 0; k < 8; k++) { ivec3 e = ivec3(k & 1, (k >> 1) & 1, k >> 2); vec3 w = mix(1.0 - f, f, vec3(e)); r += h(i + e, m) * w.x * w.y * w.z; } return r; }
+void main() { vec3 p = vec3(gl_FragCoord.xy, float(uK) + 0.5) / 32.0; o = vec4(vn(p, 4) * 0.55 + vn(p, 8) * 0.30 + vn(p, 16) * 0.15); }`;
+
+// 光照体：r = 太阳光透过率（含障碍），g = 天光透过率，b = 太阳光透过率（只算烟，给地面与障碍用）
+const FS_LIGHT = G_HEAD + `out vec4 o; uniform vec3 uLd, uSun; uniform float uVox;
+void main() {
+  vec3 p = vec3(gl_FragCoord.xy, float(uK) + 0.5) / uLd * DS; float s = 0.0, w = 0.0, k = 0.0, d = 0.35; const vec3 K = vec3(1.10, 0.0, 0.95);
+  for (int i = 0; i < 8; i++) {                                            // 间距逐步放大，远处取更粗的缩略级，8 步覆盖约 17 米
+    vec3 q = (p + uSun * d) / DS; if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) break;
+    s += dot(textureLod(tS, q, clamp(log2(d / uVox) - 1.0, 0.0, 3.0)).rgb * uEnc, K) * d * 0.55;
+    if (texelFetch(tO, ivec3(q * vec3(uN)), 0).a < 0.5) w += 4.0;
+    d *= 1.7;
+  }
+  for (int i = 0; i < 3; i++) { vec3 q = (p + vec3(0.0, 0.6 + 1.6 * float(i), 0.0)) / DS; if (q.y > 1.0) break; k += dot(textureLod(tS, q, 1.0).rgb * uEnc, vec3(0.8, 0.0, 0.65)); }
+  o = vec4(exp(-s - w), exp(-0.6 * k), exp(-s), 1.0);
+}`;
+
+// ============================================================================
+// 三、着色器：绘制
+// ============================================================================
+// 相机射线：方向 = uCz + x·uCx + y·uCy，长度正好把视深换算成沿射线的距离
+const G_CAM = `
+uniform vec3 uEye, uCx, uCy, uCz; uniform vec2 uNF; uniform sampler2D tD;
+vec3 ray(vec2 uv) { vec2 n = uv * 2.0 - 1.0; return uCz + n.x * uCx + n.y * uCy; }
+float viewZ(float d) { return 2.0 * uNF.x * uNF.y / (uNF.x + uNF.y - (d * 2.0 - 1.0) * (uNF.y - uNF.x)); }
+`;
+const G_FIRE = `
+vec3 fire(float T) {                                                       // 近似黑体的火色
+  float t = max(T - 0.22, 0.0); vec3 c = mix(vec3(1.0, 0.12, 0.008), vec3(1.0, 0.26, 0.026), smoothstep(0.0, 0.7, t));
+  c = mix(c, vec3(1.0, 0.43, 0.10), smoothstep(0.9, 1.9, t)); return c * (0.45 * t + 1.55 * t * t);
+}
+`;
+// 体积着色：一小段光程内的散射与透过率，步进与面片堆叠共用
+const G_SMOKE = G_FIRE + `
+uniform vec3 uSun, uSunC, uSkyC, uColA, uColB; uniform float uFireK, uDetail;
+float hg(float c, float g) { return (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5) * 0.0796; }
+float phase(vec3 rd) { float c = dot(rd, uSun); return mix(hg(c, 0.55), hg(c, -0.2), 0.4) * 6.0; }   // 双瓣相位
+vec4 segment(vec3 p, vec3 u, vec3 s, float ds, float ph) {
+  vec3 z = min(p - DMIN, DMIN + DS - p); float rim = smoothstep(0.0, 1.6, min(z.x, min(z.z, z.y > p.y - 0.01 ? 9.0 : z.y)));   // 靠近域边界时淡出，地面一侧除外
+  float nz = (textureLod(tN, p * 0.35 - vec3(0.0, uT * 0.25, 0.0), 0.0).r - 0.5) * uDetail, a = s.r * 1.2, b = s.b * 1.1, m = max(0.0, (a + b) * (1.0 + 1.4 * nz) - 0.05 * (0.5 - nz)) * rim;
+  vec4 l = textureLod(tG, u, 0.0); vec3 al = (uColA * a + uColB * b) / max(a + b, 1e-3);
+  vec3 em = vec3(0.0); float ff = 0.0;
+  if (uFireK > 0.0) {
+    float T = s.g * (1.0 + 0.6 * nz); ff = smoothstep(0.24, 0.55, T) * rim;
+    em = (fire(T) * ff * 2.2 + al * fire(textureLod(tS, u, 3.0).g * uEnc.g) * 0.25 * m) * uFireK;       // 火焰自发光，加上邻近火光照亮烟
+  }
+  float x = exp(-(m * 1.3 + ff * 0.3) * ds);
+  return vec4(al * (uSunC * l.r * ph + uSkyC * l.g) * (1.0 - x) + em * ds, x);
+}
+`;
+
+// 体积光线步进：输出 rgb = 散射（已乘前方透过率），a = 总透过率
+const FS_MARCH = G_HEAD + G_CAM + G_SMOKE + `out vec4 o; uniform vec2 uRes; uniform float uStep, uMax, uSkip, uJit;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes; vec3 r = ray(uv); float len = length(r); vec3 rd = r / len, iv = 1.0 / (rd + 1e-6), a = (DMIN - uEye) * iv, b = (DMIN + DS - uEye) * iv, lo = min(a, b), hi = max(a, b);
+  float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(min(hi.x, hi.y), hi.z), viewZ(textureLod(tD, uv, 0.0).r) * len);   // 在场景深度处截止
+  o = vec4(0.0, 0.0, 0.0, 1.0); if (t1 <= t0) return;
+  float ds = max(uStep, (t1 - t0) / uMax), hop = max(ds, floor(uSkip / ds) * ds), ph = phase(rd), Tr = 1.0;
+  float t = t0 + ds * mix(0.5, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), uJit);                 // 交错梯度噪声抖动起点
+  vec3 col = vec3(0.0); bool empty = true;
+  for (int i = 0; i < 1024 && t < t1 && Tr > 0.02; i++) {
+    vec3 p = uEye + rd * t, u = (p - DMIN) / DS;
+    if (empty && uSkip > 0.0 && dot(textureLod(tS, u, 3.0).rgb, vec3(1.0)) < 0.002) { t += hop; continue; }   // 第 3 级缩略为空：整块跳过，步子取 ds 的整数倍，落点不变
+    vec3 s = textureLod(tS, u, 0.0).rgb * uEnc; empty = s.r + s.b + s.g * step(0.001, uFireK) < 0.004;
+    if (!empty) { vec4 c = segment(p, u, s, ds, ph); col += Tr * c.rgb; Tr *= c.a; }
+    t += ds;
+  }
+  o = vec4(col, Tr);
+}`;
+
+// 面片堆叠参照：沿 Z 每层体素一张半透明面片，从后往前混合
+const VS_SHEET = G_HEAD + `uniform mat4 uVP; uniform int uCnt, uFlip; out vec3 vP;
+void main() { int i = uFlip > 0 ? uCnt - 1 - gl_InstanceID : gl_InstanceID; vP = DMIN + DS * vec3(gl_VertexID & 1, gl_VertexID >> 1, (float(i) + 0.5) / float(uCnt)); gl_Position = uVP * vec4(vP, 1.0); }`;
+const FS_SHEET = G_HEAD + G_SMOKE + `in vec3 vP; out vec4 o; uniform vec3 uEye; uniform int uCnt;
+void main() {
+  vec3 u = (vP - DMIN) / DS, s = textureLod(tS, u, 0.0).rgb * uEnc; if (s.r + s.b + s.g * step(0.001, uFireK) < 0.004) discard;
+  vec3 rd = normalize(vP - uEye); o = segment(vP, u, s, min(DS.z / float(uCnt) / max(abs(rd.z), 1e-3), 4.0), phase(rd));
+}`;
+
+// 半分辨率烟放大：双线性权重再除以深度差，烟不会从柱边漏出来。结果按 (ONE, SRC_ALPHA) 混进画面
+const FS_COMP = G_HEAD + G_CAM + `out vec4 o; uniform sampler2D tM; uniform vec2 uRes, uLow;
+void main() {
+  ivec2 f = ivec2(gl_FragCoord.xy); if (uLow.x == uRes.x) { o = texelFetch(tM, f, 0); return; }
+  float z = min(viewZ(texelFetch(tD, f, 0).r), 60.0), w = 0.0; vec2 b = gl_FragCoord.xy / uRes * uLow - 0.5, i = floor(b), k = b - i; vec4 s = vec4(0.0);
+  for (int m = 0; m < 4; m++) {
+    vec2 j = vec2(m & 1, m >> 1), q = clamp(i + j, vec2(0.0), uLow - 1.0); float d = min(viewZ(textureLod(tD, (q + 0.5) / uLow, 0.0).r), 60.0);
+    float g = (j.x > 0.5 ? k.x : 1.0 - k.x) * (j.y > 0.5 ? k.y : 1.0 - k.y) / (0.02 + abs(d - z)) + 1e-5; s += texelFetch(tM, ivec2(q), 0) * g; w += g;
+  }
+  o = s / w; if (o.a > 0.9995) discard;
+}`;
+
+// 场景：地面与障碍。火光取体积里几个点的温度，在顶点着色器里算好
+const VS_SCENE = G_HEAD + G_FIRE + `layout(location = 0) in vec3 aP; layout(location = 1) in vec3 aN;
+uniform mat4 uVP; uniform vec3 uMove, uScale; uniform vec4 uGlow[4]; out vec3 vP, vN; flat out vec3 vL[4];
+void main() {
+  vP = aP * uScale + uMove; vN = aN; gl_Position = uVP * vec4(vP, 1.0);
+  for (int i = 0; i < 4; i++) vL[i] = uGlow[i].w > 0.0 ? fire(textureLod(tS, (uGlow[i].xyz - DMIN) / DS, 3.0).g * uEnc.g) * uGlow[i].w : vec3(0.0);
+}`;
+const FS_DEPTH = G_HEAD + `void main() {}`;
+const FS_SCENE = G_HEAD + `in vec3 vP, vN; flat in vec3 vL[4]; out vec4 o;
+uniform vec3 uSun, uSunC, uSkyC, uBg, uEye, uTint; uniform vec4 uGlow[4]; uniform mat4 uSVP; uniform sampler2DShadow tSh; uniform int uGround;
+float shadow(vec3 p) {
+  vec3 c = (uSVP * vec4(p, 1.0)).xyz * 0.5 + 0.5; if (any(lessThan(c, vec3(0.0))) || any(greaterThan(c, vec3(1.0)))) return 1.0;
+  float s = 0.0, a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  for (int i = 0; i < 5; i++) { float t = float(i) * 2.399963 + a, r = sqrt((float(i) + 0.5) / 5.0) * 1.7 / 1024.0; s += texture(tSh, vec3(c.xy + vec2(cos(t), sin(t)) * r, c.z - 0.0012)); }
+  return s * 0.2;
+}
+// 烟影：从表面沿太阳方向走进体积盒，取入口处的透过率。盒外的地面也能接到烟影
+vec2 smoke(vec3 p) {
+  vec3 a = (DMIN - p) / uSun, b = (DMIN + DS - p) / uSun, lo = min(a, b), hi = max(a, b); float t0 = max(max(max(lo.x, lo.y), lo.z), 0.0), t1 = min(min(hi.x, hi.y), hi.z);
+  if (t1 <= t0) return vec2(1.0); vec4 l = textureLod(tG, (p + uSun * (t0 + 0.02) - DMIN) / DS, 0.0); return vec2(l.b, t0 > 0.0 ? 1.0 : l.g);
+}
+float line(float d, float w) { float a = fwidth(d) + 1e-4; return 1.0 - smoothstep(w, w + a, d); }
+void main() {
+  vec3 N = normalize(vN), V = normalize(uEye - vP), alb = uTint; float sheen = 0.0;
+  if (uGround == 1) {
+    vec2 g = abs(fract(vP.xz / 2.0 + 0.5) - 0.5) * 2.0, b = abs(vP.xz) - vec2(12.0, 8.0); float far = smoothstep(46.0, 10.0, length(vP.xz));
+    alb *= 0.92 + 0.16 * textureLod(tN, vP.xzx * 0.06, 0.0).r; alb = mix(alb, alb * 1.75, max(line(g.x, 0.012), line(g.y, 0.012)) * 0.55 * far);
+    alb = mix(alb, uTint * 3.2, line(abs(max(b.x, b.y)), 0.035) * 0.75);     // 体积域的落地边框
+  } else { alb *= 0.88 + 0.24 * textureLod(tN, vP * 0.11, 0.0).r; sheen = pow(1.0 - max(dot(N, V), 0.0), 4.0) * 0.12; }
+  vec2 sm = smoke(vP + N * 0.35); float nl = max(dot(N, uSun), 0.0), sh = nl > 0.0 ? shadow(vP + N * 0.05) : 0.0;
+  vec3 c = alb * (uSunC * nl * sh * sm.x + uSkyC * (0.55 + 0.45 * N.y) * mix(0.45, 1.0, sm.y)) + uSkyC * sheen * 0.4;
+  for (int i = 0; i < 4; i++) if (uGlow[i].w > 0.0) { vec3 d = uGlow[i].xyz - vP; float q = dot(d, d); c += alb * vL[i] * (0.25 + 0.75 * max(dot(N, d) / sqrt(q), 0.0)) / (1.0 + 0.09 * q); }
+  if (uGround == 1) c = mix(c, uBg, smoothstep(12.0, 52.0, length(vP.xz)));
+  o = vec4(c, 1.0);
+}`;
+const VS_SKY = `#version 300 es
+void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 1.0, 1.0); }`;
+const FS_SKY = G_HEAD + G_CAM + `out vec4 o; uniform vec2 uRes; uniform vec3 uBg, uTop; void main() { o = vec4(mix(uBg, uTop, smoothstep(0.0, 0.5, normalize(ray(gl_FragCoord.xy / uRes)).y)), 1.0); }`;
+
+// 泛光：逐级缩小再逐级叠回
+const FS_DOWN = G_HEAD + `out vec4 o; uniform sampler2D tC; uniform vec2 uPx; uniform float uCut;
+void main() {
+  vec2 uv = gl_FragCoord.xy * uPx * 2.0; vec3 s = vec3(0.0);
+  for (int i = 0; i < 4; i++) { vec3 c = min(textureLod(tC, uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * uPx, 0.0).rgb, vec3(24.0)); if (uCut > 0.0) { float l = max(c.r, max(c.g, c.b)); c *= max(l - uCut, 0.0) / max(l, 1e-3) / (1.0 + l * 0.12); } s += c; }
+  o = vec4(s * 0.25, 1.0);
+}`;
+const FS_UP = G_HEAD + `out vec4 o; uniform sampler2D tC; uniform vec2 uPx, uRes; uniform float uGain;
+void main() { vec2 uv = gl_FragCoord.xy / uRes; vec3 s = textureLod(tC, uv, 0.0).rgb * 2.0; for (int i = 0; i < 4; i++) s += textureLod(tC, uv + (vec2(i & 1, i >> 1) * 2.0 - 1.0) * uPx, 0.0).rgb * 1.5; o = vec4(s / 8.0 * uGain, 1.0); }`;
+// 色调映射到 8 位，亮度写进 a 供抗锯齿使用
+const FS_TONE = G_HEAD + `out vec4 o; uniform sampler2D tC, tB; uniform vec2 uRes; uniform float uExp, uBloom;
+void main() {
+  vec2 uv = gl_FragCoord.xy / uRes; vec3 x = texelFetch(tC, ivec2(gl_FragCoord.xy), 0).rgb; if (uBloom > 0.0) x += textureLod(tB, uv, 0.0).rgb * uBloom; x *= uExp;
+  x = pow(clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0), vec3(1.0 / 2.2)); vec2 c = uv - 0.5; x *= 1.0 - 0.35 * dot(c, c);
+  x += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; o = vec4(x, dot(x, vec3(0.299, 0.587, 0.114)));
+}`;
+// FXAA：先看四角亮度差，有边才沿边方向混合
+const FS_FXAA = G_HEAD + `out vec4 o; uniform sampler2D tC; uniform vec2 uRes;
+void main() {
+  vec2 px = 1.0 / uRes, uv = gl_FragCoord.xy * px; vec4 m = texelFetch(tC, ivec2(gl_FragCoord.xy), 0); o = vec4(m.rgb, 1.0);
+  float nw = textureLod(tC, uv + vec2(-1, -1) * px, 0.0).a, ne = textureLod(tC, uv + vec2(1, -1) * px, 0.0).a, sw = textureLod(tC, uv + vec2(-1, 1) * px, 0.0).a, se = textureLod(tC, uv + vec2(1, 1) * px, 0.0).a;
+  float lo = min(m.a, min(min(nw, ne), min(sw, se))), hi = max(m.a, max(max(nw, ne), max(sw, se))); if (hi - lo < max(0.04, hi * 0.125)) return;
+  vec2 d = vec2(-((nw + ne) - (sw + se)), (nw + sw) - (ne + se)); float k = 1.0 / (min(abs(d.x), abs(d.y)) + max((nw + ne + sw + se) * 0.03125, 0.0078)); d = clamp(d * k, -8.0, 8.0) * px;
+  vec4 a = 0.5 * (textureLod(tC, uv - d / 6.0, 0.0) + textureLod(tC, uv + d / 6.0, 0.0)), b = a * 0.5 + 0.25 * (textureLod(tC, uv - d * 0.5, 0.0) + textureLod(tC, uv + d * 0.5, 0.0));
+  o = vec4(b.a < lo || b.a > hi ? a.rgb : b.rgb, 1.0);
+}`;
+// ============================================================================
+// 四、WebGL2 小工具：能力检测、编译、贴图、计时
+// ============================================================================
+const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), FORCE = Q.get('force');
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const errors = [];
+addEventListener('error', e => errors.push(String(e.message || e.error)));
+addEventListener('unhandledrejection', e => errors.push(String(e.reason && e.reason.message || e.reason)));
+
+const canvas = $('#gl');
+const gl = FORCE === 'nogl' ? null : canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+
+/** pf 为压力格式，full 表示支持 32 位浮点渲染目标，stores 记录每种标量格式能不能用，timer 为显卡计时扩展 */
+const GPU = { ok: false, why: '', name: '', pf: 0, full: false, stores: {}, timer: null, par: null };
+(function detect() {
+  if (!gl) { GPU.why = '浏览器没有提供 WebGL2。'; return; }
+  if (FORCE === 'nofloat') { GPU.why = '显卡不支持半精度浮点渲染目标（当前由网址参数 force=nofloat 模拟）。'; return; }
+  const f32 = FORCE === 'half' ? null : gl.getExtension('EXT_color_buffer_float'), f16 = f32 || gl.getExtension('EXT_color_buffer_half_float');
+  // 真的建一张贴图，写进半灰再读回来，不只看扩展名
+  const can = (fmt, volume, float) => {
+    const kind = volume ? gl.TEXTURE_3D : gl.TEXTURE_2D, t = gl.createTexture(), b = gl.createFramebuffer(); let ok = false; while (gl.getError()) { /* 清掉旧错误 */ }
+    gl.bindTexture(kind, t); gl.bindFramebuffer(gl.FRAMEBUFFER, b);
+    if (volume) { gl.texStorage3D(kind, 2, fmt, 4, 4, 4); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, 2); } else { gl.texStorage2D(kind, 1, fmt, 4, 4); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, kind, t, 0); }
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) {
+      gl.clearColor(0.5, 0.5, 0.5, 0); gl.clear(gl.COLOR_BUFFER_BIT); const px = float ? new Float32Array(4) : new Uint8Array(4); gl.readPixels(1, 1, 1, 1, gl.RGBA, float ? gl.FLOAT : gl.UNSIGNED_BYTE, px);
+      if (volume) gl.generateMipmap(kind); ok = Math.abs(px[0] / (float ? 1 : 255) - 0.5) < 0.01 && !gl.getError();
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(b); gl.deleteTexture(t); while (gl.getError()) { /* 失败时留下的错误不算页面报错 */ } return ok;
+  };
+  if (!f16 || !can(gl.RGBA16F, true, true)) { GPU.why = '显卡不支持半精度浮点渲染目标。'; return; }
+  GPU.full = !!f32 && can(gl.R32F, false, true); GPU.pf = GPU.full ? gl.R32F : can(gl.R16F, false, true) ? gl.R16F : gl.RGBA16F;
+  GPU.stores = { rgba8: can(gl.RGBA8, true, false), rgb10: FORCE !== 'norgb10' && can(gl.RGB10_A2, true, false), rgba16f: true };
+  GPU.timer = FORCE === 'notimer' ? null : gl.getExtension('EXT_disjoint_timer_query_webgl2'); GPU.par = gl.getExtension('KHR_parallel_shader_compile');
+  const d = gl.getExtension('WEBGL_debug_renderer_info'); GPU.name = String(gl.getParameter(d ? d.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); GPU.ok = true;
+})();
+const isIntegrated = () => GPU.name.includes('Intel') || GPU.name.includes('Radeon(TM) Graphics');
+
+// ---------- 着色器：反射出全部 uniform，采样器按名字固定绑到贴图单元 ----------
+const PROG = {};
+function program(name, vs, fs, defs = '') {
+  const p = gl.createProgram(), put = s => s.replace('#version 300 es\n', '#version 300 es\n' + defs);
+  const sh = [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]].map(([type, src]) => { const x = gl.createShader(type); gl.shaderSource(x, put(src)); gl.compileShader(x); gl.attachShader(p, x); return x; });
+  gl.linkProgram(p); PROG[name] = { name, p, sh, u: null, units: {} };
+}
+function finish(o) {
+  if (o.u) return; if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error(`着色器 ${o.name} 编译失败：` + o.sh.map(s => gl.getShaderInfoLog(s) || '').join('\n') + (gl.getProgramInfoLog(o.p) || ''));
+  o.sh.forEach(s => gl.deleteShader(s)); o.u = {}; gl.useProgram(o.p); let unit = 0;
+  for (let i = 0, n = gl.getProgramParameter(o.p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const a = gl.getActiveUniform(o.p, i), loc = gl.getUniformLocation(o.p, a.name), name = a.name.replace(/\[0\]$/, ''); if (!loc) continue;   // 块里的成员没有位置
+    if ([gl.SAMPLER_2D, gl.SAMPLER_3D, gl.SAMPLER_2D_SHADOW].includes(a.type)) { gl.uniform1i(loc, unit); o.units[name] = [unit++, a.type === gl.SAMPLER_3D ? gl.TEXTURE_3D : gl.TEXTURE_2D]; } else o.u[name] = [loc, a.type];
+  }
+  [['Solids', 0], ['Sources', 1]].forEach(([n, b]) => { const k = gl.getUniformBlockIndex(o.p, n); if (k !== gl.INVALID_INDEX) gl.uniformBlockBinding(o.p, k, b); });
+}
+/** 切到着色器并写入参数。值是贴图就绑贴图，否则按反射出的类型写 uniform；着色器没用到的名字直接忽略 */
+function use(name, ...sets) {
+  const o = PROG[name]; gl.useProgram(o.p);
+  for (const set of sets) for (const k in set) {
+    const v = set[k], s = o.units[k]; if (s) { gl.activeTexture(gl.TEXTURE0 + s[0]); gl.bindTexture(s[1], v.tex); continue; }
+    const e = o.u[k]; if (!e) continue; const [l, t] = e;
+    switch (t) {
+      case gl.FLOAT: gl.uniform1f(l, v); break; case gl.INT: gl.uniform1i(l, v); break;
+      case gl.FLOAT_VEC2: gl.uniform2fv(l, v); break; case gl.FLOAT_VEC3: gl.uniform3fv(l, v); break; case gl.FLOAT_VEC4: gl.uniform4fv(l, v); break;
+      case gl.INT_VEC3: gl.uniform3iv(l, v); break; case gl.INT_VEC4: gl.uniform4iv(l, v); break; case gl.FLOAT_MAT4: gl.uniformMatrix4fv(l, false, v); break;
+    }
+  }
+  return o;
+}
+
+// ---------- 贴图。LIVE 记录现存的贴图数、帧缓冲数与字节数，用来查泄漏 ----------
+const BYTES = gl ? { [gl.RGBA16F]: 8, [gl.RGBA8]: 4, [gl.R32F]: 4, [gl.R16F]: 2, [gl.RGB10_A2]: 4, [gl.DEPTH_COMPONENT24]: 4 } : {};
+const LIVE = { tex: 0, fbo: 0, bytes: 0 };
+const VAO0 = gl && gl.createVertexArray();
+function wrapParams(kind, min, mag, wrap) { for (const [k, v] of [['MIN_FILTER', min], ['MAG_FILTER', mag], ['WRAP_S', wrap], ['WRAP_T', wrap], ['WRAP_R', wrap]]) if (k !== 'WRAP_R' || kind === gl.TEXTURE_3D) gl.texParameteri(kind, gl['TEXTURE_' + k], v); }
+function tex2(w, h, fmt, filter = gl.NEAREST) {
+  const tex = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h); wrapParams(gl.TEXTURE_2D, filter, filter, gl.CLAMP_TO_EDGE);
+  const bytes = w * h * BYTES[fmt]; LIVE.tex++; LIVE.bytes += bytes; return { tex, w, h, bytes, fbo: [] };
+}
+function frameBuffer(attach) { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); attach(); LIVE.fbo++; return f; }
+/** 二维渲染目标；depth 给出时一并挂上深度贴图 */
+function target(w, h, fmt, filter, depth) {
+  const t = tex2(w, h, fmt, filter); t.fbo.push(frameBuffer(() => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0); if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth.tex, 0); })); return t;
+}
+/** 三维渲染目标：每个 Z 切片一个帧缓冲 */
+function tex3([w, h, d], fmt, levels = 1, wrap = gl.CLAMP_TO_EDGE) {
+  const tex = gl.createTexture(), T = gl.TEXTURE_3D; gl.activeTexture(gl.TEXTURE15); gl.bindTexture(T, tex); gl.texStorage3D(T, levels, fmt, w, h, d); wrapParams(T, levels > 1 ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR, gl.LINEAR, wrap);
+  const fbo = Array.from({ length: d }, (_, k) => frameBuffer(() => gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, tex, 0, k)));
+  const bytes = w * h * d * BYTES[fmt] * (levels > 1 ? 8 / 7 : 1); LIVE.tex++; LIVE.bytes += bytes; return { tex, w, h, d, bytes, fbo };
+}
+function free(...list) { for (const t of list.flat(9)) if (t) { t.fbo.forEach(f => gl.deleteFramebuffer(f)); LIVE.fbo -= t.fbo.length; gl.deleteTexture(t.tex); LIVE.tex--; LIVE.bytes -= t.bytes; } }
+/** 把当前着色器画满目标；三维目标逐切片画 */
+function fill(o, t) {
+  gl.bindVertexArray(VAO0); gl.viewport(0, 0, t.w, t.h); if (!t.d) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo[0]); gl.drawArrays(gl.TRIANGLES, 0, 3); return; }
+  const k = o.u.uK && o.u.uK[0]; for (let i = 0; i < t.d; i++) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo[i]); if (k) gl.uniform1i(k, i); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+}
+function wipe(t) { gl.clearColor(0, 0, 0, 0); for (const f of t.fbo) { gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.clear(gl.COLOR_BUFFER_BIT); } }
+function uniformBlock(binding, floats) {
+  const b = gl.createBuffer(), f = new Float32Array(floats), i = new Int32Array(f.buffer); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, floats * 4, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, binding, b);
+  return { f, i, up() { gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, f); } };
+}
+
+// ---------- 等显卡 ----------
+const nap = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
+/** 读回一个像素，强制等显卡做完手里的活 */
+const onePixel = new Uint8Array(4);
+function gpuWait() { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, onePixel); }
+/** 提交围栏并等到显卡做完，不阻塞页面 */
+async function fence() { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (;;) { const r = gl.clientWaitSync(s, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED || r === gl.WAIT_FAILED) break; await nap(); } gl.deleteSync(s); }
+
+/** 显卡计时：求解与绘制各一段，几帧后取结果。gen 是换档代号，换档前的旧结果作废 */
+const clock = {
+  q: [], open: null, gen: 0, frame: 0, sim: [], ren: [], simMs: 0, renMs: 0, raw: 0, acc: null,
+  begin(kind) { if (!GPU.timer || this.q.length > 12) return; this.open = { kind, gen: this.gen, frame: this.frame, x: gl.createQuery() }; gl.beginQuery(GPU.timer.TIME_ELAPSED_EXT, this.open.x); },
+  end() { if (!this.open) return; gl.endQuery(GPU.timer.TIME_ELAPSED_EXT); this.q.push(this.open); this.open = null; },
+  reset() { this.gen++; this.frame = 0; this.sim = []; this.ren = []; this.simMs = this.renMs = this.raw = 0; },
+  poll() {
+    while (this.q.length && gl.getQueryParameter(this.q[0].x, gl.QUERY_RESULT_AVAILABLE)) {
+      const e = this.q.shift(), bad = gl.getParameter(GPU.timer.GPU_DISJOINT_EXT), ms = gl.getQueryParameter(e.x, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(e.x);
+      if (bad || e.gen !== this.gen) continue; const sim = e.kind === 'sim'; if (e.frame >= 10) (sim ? this.sim : this.ren).push(ms);     // 换档后的前 10 帧不计入起步测量
+      if (sim) this.simMs = this.simMs ? this.simMs * 0.9 + ms * 0.1 : ms; else { this.renMs = this.renMs ? this.renMs * 0.9 + ms * 0.1 : ms; this.raw = this.simMs + ms; }
+      if (this.acc) { this.acc[e.kind] += ms; this.acc[e.kind + 'N']++; } if (this.sim.length > 400) this.sim.shift(); if (this.ren.length > 400) this.ren.shift();
+    }
+  },
+};
+const median = a => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+
+// ============================================================================
+// 五、四个固定基准场景。与档位无关，换档不重建
+// ============================================================================
+const Ball = (x, y, z, r) => ({ t: 0, c: [x, y, z], h: [r, r, r] });
+const Column = (x, z, r, y0, y1) => ({ t: 1, c: [x, (y0 + y1) / 2, z], h: [r, (y1 - y0) / 2, r] });
+const Box = (x, y, z, hx, hy, hz) => ({ t: 2, c: [x, y, z], h: [hx, hy, hz] });
+/** 发射器：p 位置 r 半径，a 甲、T 温度、b 乙，v 目标速度与 pull 拉力（1/秒），push 推力（米/秒²），sway 出口摆动幅度，every / on 脉冲周期与时长（秒） */
+const Source = o => ({ p: [0, 0, 0], r: 1, a: 0, T: 0, b: 0, v: [0, 0, 0], pull: 0, push: [0, 0, 0], sway: 0, every: 0, on: 0, ...o });
+const norm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const SUN = norm([0.45, 0.77, 0.45]);
+const LOOK = {
+  dusk:   { bg: [0.022, 0.029, 0.040], top: [0.040, 0.060, 0.095], sun: [1.25, 1.02, 0.80], sky: [0.15, 0.20, 0.29], ground: [0.085, 0.088, 0.092], exposure: 1.05 },
+  studio: { bg: [0.026, 0.034, 0.045], top: [0.046, 0.064, 0.092], sun: [1.95, 1.76, 1.50], sky: [0.20, 0.26, 0.35], ground: [0.060, 0.064, 0.070], exposure: 1.0 },
+};
+/** beta 为浮力系数（甲、温度、乙，米/秒²），fade 为每秒消散率（甲、温度、乙），glow 为照亮周围的火光取样点，
+ *  stir 为初始扰动幅度（米/秒），
+ *  cycles 为 T2、T3 每步的 V 循环次数：脉冲喷流和强对流的压力变化快，热启动不够，走两次才能把残差压到 3% 以内 */
+const SCENES = [
+  { id: 1, cycles: 1, stir: 0.8, name: '热烟火柱绕障', see: '火柱撞上圆球后分叉，在球背后重新卷到一起。', look: LOOK.dusk, wind: [0, 0, 0], beta: [0, 6, 0], fade: [0.25, 0.55, 0.12], cool: 0.8, fireK: 1, colA: [0.60, 0.60, 0.62], colB: [0.12, 0.60, 0.85],
+    solids: [Ball(-1, 7, 0, 2)], sources: [Source({ p: [-1, 1.6, 0], r: 2.0, a: 0.9, T: 2.2, push: [0, 30, 0], sway: 0.35 })], glow: [[-1, 2.2, 0, 1.6], [-1, 4.2, 0, 1.6], [-3.2, 8, 0, 0.9], [1.2, 8, 0, 0.9]] },
+  { id: 2, cycles: 2, stir: 0.4, name: '旋涡对撞', see: '两股脉冲喷流各卷成一个涡环，迎面相撞后摊开成一圈小涡。', look: LOOK.studio, wind: [0, 0, 0], beta: [0, 0, 0], fade: [0.30, 0.55, 0.30], cool: 0, fireK: 0, colA: [0.92, 0.42, 0.13], colB: [0.12, 0.62, 0.86],
+    solids: [], sources: [Source({ p: [-9, 7, 0], r: 1.4, a: 1, v: [14, 0, 0], pull: 40, every: 1.6, on: 0.5 }), Source({ p: [9, 7, 0], r: 1.4, b: 1, v: [-14, 0, 0], pull: 40, every: 1.6, on: 0.5 })], glow: [] },
+  { id: 3, cycles: 1, stir: 2.4, name: '障碍绕流烟风', see: '风从左侧吹来，圆柱背后交替甩出旋涡，贴地的烟翻过矮墙。', look: LOOK.studio, wind: [6, 0, 0], beta: [0, 0, 0], fade: [0.06, 0.55, 0.06], cool: 0, fireK: 0, colA: [0.80, 0.84, 0.88], colB: [0.12, 0.60, 0.85],
+    solids: [Column(-6, 0, 1.5, -1, 17), Box(3, 1.5, 0, 0.5, 1.5, 4)], sources: [2, 5, 8, 11].map(y => Source({ p: [-10, y, 0], r: 0.7, a: 1, sway: 0.5 })), glow: [] },
+  { id: 4, cycles: 2, stir: 0.8, name: '多色冷热对流', see: '两侧地面的热烟上升，顶部的冷雾下沉，在平板两边交错翻滚。', look: LOOK.studio, wind: [0, 0, 0], beta: [0, 6, -5], fade: [0.20, 0.35, 0.16], cool: 0.1, fireK: 0, colA: [0.93, 0.36, 0.14], colB: [0.16, 0.50, 0.90],
+    solids: [Box(0, 6, 0, 4, 0.4, 3)], sources: [Source({ p: [-5, 1, 0], r: 1.6, a: 0.8, T: 1.4, sway: 0.3 }), Source({ p: [5, 1, 0], r: 1.6, a: 0.8, T: 1.4, sway: 0.3 }), Source({ p: [0, 14, 0], r: 2.2, b: 1.2, sway: 0.3 })], glow: [] },
+];
+
+/** 复制一份场景参数给滑杆改，基准场景的设定本身不变 */
+const fresh = id => { const P = SCENES.find(s => s.id === id) || SCENES[0]; return { ...P, wind: [...P.wind], beta: [...P.beta], fade: [...P.fade], look: { ...P.look } }; };
+
+/** 场景状态：时间、障碍、可拖动小球、额外发射器。求解器与画面都从这里取，换档不受影响 */
+class World {
+  constructor() { this.O = uniformBlock(0, 4 + 4 + MAX_SOL * 8); this.S = uniformBlock(1, 4 + MAX_SRC * 16); this.tune(1); this.ball = null; this.extra = []; this.rev = 0; this.reset(); }
+  reset() { this.time = 0; this.frame = 0; }
+  /** 载入场景；给出 P 时沿用这份参数，否则恢复基准设定 */
+  load(id, P) { if (P) this.P = P; else this.tune(id); this.ball = null; this.extra = []; this.reset(); this.syncSolids(); }
+  tune(id = this.P.id) { this.P = fresh(id); this.fadeK = 1; }
+  setFade(k) { this.fadeK = k; this.P.fade = fresh(this.P.id).fade.map(v => v * k); }
+  /** 火画笔：没有火的场景先打开火光、热浮力与冷却。场景 4 本来就有热烟，火光只开一点，免得整片烟都烧起来 */
+  ignite() { const P = this.P; if (P.fireK > 0) return; P.fireK = P.id === 4 ? 0.35 : 1; if (!P.beta[1]) P.beta[1] = 6; if (!P.cool) P.cool = 0.8; syncUI(); }
+  /** 火画笔所到之处照亮地面与障碍；火柱场景的四个取样点已经用满 */
+  flare(p) { if (this.P.id !== 1) this.P.glow = [[...p, 1.2]]; }
+  /** 放置或拖动小球；p 传 null 表示拿走。速度由相邻两次位置算出，停手后归零 */
+  setBall(p, r = 1.2) {
+    if (!p) this.ball = null; else if (!this.ball) this.ball = { c: [...p], to: [...p], r, v: [0, 0, 0] }; else { this.ball.to = [...p]; this.ball.r = r; } this.syncSolids();
+  }
+  /** 每步推进小球，返回障碍是否变了 */
+  moveBall(dt) {
+    const b = this.ball; if (!b) return false; const d = b.to.map((v, i) => v - b.c[i]), l = Math.hypot(...d), was = Math.hypot(...b.v); if (l < 1e-4 && was === 0) return false;
+    const k = l > 1e-4 ? Math.min(1, 18 * dt / l) : 0; b.v = d.map(v => v * k / dt); b.c = b.c.map((v, i) => v + d[i] * k); this.syncSolids(); return true;   // 最快 18 米/秒，避免一步跨过几个格子
+  }
+  get solids() { return this.ball ? [...this.P.solids, Ball(...this.ball.c, this.ball.r)] : this.P.solids; }
+  syncSolids() {
+    const { f, i } = this.O, list = this.solids.slice(0, MAX_SOL); f.fill(0); i[0] = list.length; i[1] = this.ball ? list.length - 1 : -1; if (this.ball) f.set(this.ball.v, 4);
+    list.forEach((s, n) => { f.set([...s.c, s.t], 8 + n * 4); f.set(s.h, 8 + MAX_SOL * 4 + n * 4); }); this.O.up(); this.rev++;
+  }
+  syncSources() {
+    const { f, i } = this.S, t = this.time, list = [...this.P.sources, ...this.extra].filter(s => !s.every || t % s.every < s.on).slice(0, MAX_SRC); i[0] = list.length;
+    list.forEach((s, n) => {
+      const w = s.sway * s.r, q = n * 1.7, p = [s.p[0] + w * Math.sin(t * 2.3 + q), s.p[1], s.p[2] + w * Math.sin(t * 1.7 + 1.1 + q * 1.3)];       // 出口缓慢摆动，时间固定则轨迹固定
+      f.set([...p, s.r], 4 + n * 4); f.set([s.a, s.T, s.b, 0], 4 + (MAX_SRC + n) * 4); f.set([...s.v, s.pull], 4 + (MAX_SRC * 2 + n) * 4); f.set([...s.push, 0], 4 + (MAX_SRC * 3 + n) * 4);
+    }); this.S.up();
+  }
+}
+
+// ============================================================================
+// 六、求解器：速度 → 散度 → 压力 V 循环 → 投影 → 标量 → 缩略级与光照
+// ============================================================================
+let noise = null;
+class Sim {
+  constructor(world, tier, store) {
+    const [x, y, z] = tier.v, R = tier.ratio; this.world = world; this.tier = tier; this.h = DOM.size[0] / x; this.vox = this.h / R; this.sn = [x * R, y * R, z * R]; this.ln = this.sn.map(v => v / 2); this.extra = 0; this.rev = -1; this.dirty = true;
+    this.V = [0, 1, 2].map(() => tex3([x + 1, y + 1, z + 1], gl.RGBA16F));          // 0 当前速度，1 正向平流，2 修正后
+    this.G = tex3(this.ln, gl.RGBA8); this.makeScalars(store);
+    this.lv = []; let a = [x, y, z], cx = 1 / (this.h * this.h);
+    for (;;) {
+      const cols = Math.max(1, Math.round(Math.sqrt(a[2] * a[1] / a[0]))), w = a[0] * cols, h = a[1] * Math.ceil(a[2] / cols);
+      this.lv.push({ id: [...a, cols], cx, open: tex3(a.map(v => v + 1), gl.RGBA8), rhs: tex2D(w, h), p: [tex2D(w, h), tex2D(w, h)] });
+      if (a.some(v => v % 2 || v < 8)) break; a = a.map(v => v / 2); cx *= COARSE;
+    }
+  }
+  makeScalars(store) { this.store = store; this.fmt = STORES[store]; const f = { rgba8: gl.RGBA8, rgb10: gl.RGB10_A2, rgba16f: gl.RGBA16F }[store]; this.S = [0, 1].map(() => tex3(this.sn, f, 4)); this.SF = this.tier.mac ? tex3(this.sn, f) : null; }
+  get parts() { return [this.V, this.G, this.S, this.SF, this.lv.map(l => [l.open, l.rhs, l.p])].flat(9).filter(Boolean); }
+  free() { free(this.parts); }
+  get bytes() { return this.parts.reduce((s, t) => s + t.bytes, 0); }
+  /** 每步的 V 循环次数：T0、T1 一次就够，T2、T3 看场景，T4 层数多、收敛慢，固定两次 */
+  get cycles() { return [1, 1, this.world.P.cycles, this.world.P.cycles, 2][this.tier.id]; }
+  get cells() { return this.sn[0] * this.sn[1] * this.sn[2]; }
+  base(dt = 1 / 60) {
+    const P = this.world.P; return { uN: this.tier.v, uH: this.h, uDt: dt, uT: this.world.time, uEnc: this.fmt.enc, uQ: this.fmt.q, uFrame: this.world.frame % 997, uR: this.tier.ratio, uWind: P.wind, uBeta: P.beta, uFade: P.fade, uCool: P.cool, uSun: SUN, uLd: this.ln, uVox: this.vox, tN: noise };
+  }
+  /** 障碍写进开度贴图，再逐级变粗。只在障碍变化时调用 */
+  solid() {
+    fill(use('solid', this.base()), this.lv[0].open); for (let i = 1; i < this.lv.length; i++) fill(use('coarse', { uN: this.lv[i - 1].id.slice(0, 3), tO: this.lv[i - 1].open }), this.lv[i].open); this.rev = this.world.rev;
+  }
+  /** 清空标量与压力，速度填成环境风 */
+  clear() { const c = this.base(); this.S.forEach(wipe); this.lv.forEach(l => l.p.forEach(wipe)); fill(use('wind', c, { uStir: this.world.P.stir }), this.V[0]); this.extra = 2; this.dirty = true; }
+  /** 从另一张网格搬流场：速度与标量按归一化坐标重采样，压力清零，下一步多走两次 V 循环 */
+  takeFrom(old) {
+    fill(use('movev', { uN: old.tier.v, uTo: this.tier.v, tV: old.V[0] }), this.V[0]); this.takeScalars(old.S[0], old.fmt.enc, old.sn[0]); this.lv.forEach(l => l.p.forEach(wipe)); this.extra = 2;
+  }
+  takeScalars(tex, enc, nx) { fill(use('moves', this.base(), { tS: tex, uTo: this.sn, uOldEnc: enc, uLod: clamp(Math.round(Math.log2(nx / this.sn[0])), 0, 3) }), this.S[0]); this.dirty = true; }
+  /** 只换存储格式：速度与压力原样保留 */
+  setStore(store) { const old = this.S, enc = this.fmt.enc, sf = this.SF; if (this.dirty) this.mips(); this.makeScalars(store); this.takeScalars(old[0], enc, this.sn[0]); free(old, sf); }
+  smooth(l, n, omega) {
+    use('rb', { tO: l.open, tR: l.rhs, uL: l.id }); for (let i = 0; i < 2 * n; i++) { fill(use('rb', { tP: l.p[0], uX: [l.cx, 0, omega, i & 1] }), l.p[1]); l.p.reverse(); }
+  }
+  vcycle(i = 0) {
+    const a = this.lv[i], b = this.lv[i + 1]; if (!b) { this.smooth(a, BOTTOM, OMEGA_BOTTOM); return; }
+    this.smooth(a, PRE, OMEGA); fill(use('restr', { tO: a.open, tP: a.p[0], tR: a.rhs, uL: a.id, uC: b.id, uX: [a.cx, 0, 0, 0] }), b.rhs); wipe(b.p[0]); this.vcycle(i + 1);
+    fill(use('prolo', { tO: a.open, tP: a.p[0], tQ: b.p[0], uL: a.id, uC: b.id }), a.p[1]); a.p.reverse(); this.smooth(a, POST, OMEGA);
+  }
+  step(dt = 1 / 60) {
+    const w = this.world, V = this.V, S = this.S, l = this.lv[0], ground = { tO: l.open }; w.time += dt; w.frame++; w.moveBall(dt); w.syncSources(); if (this.rev !== w.rev) this.solid(); const c = this.base(dt);
+    fill(use('velf', c, { tV: V[0] }), V[1]); fill(use('velm', c, ground, { tV: V[0], tF: V[1], tS: S[0] }), V[2]);
+    fill(use('div', c, ground, { tV: V[2], uL: l.id }), l.rhs); for (let i = this.extra + this.cycles; i > 0; i--) this.vcycle(); this.extra = 0;
+    fill(use('proj', c, ground, { tV: V[2], tP: l.p[0], uL: l.id }), V[0]);
+    if (this.SF) fill(use('scalf', c, { tV: V[0], tS: S[0] }), this.SF);
+    fill(use(this.SF ? 'scalm' : 'scal', c, ground, { tV: V[0], tS: S[0] }, this.SF ? { tF: this.SF } : null), S[1]); S.reverse(); this.dirty = true;
+  }
+  mips() { gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_3D, this.S[0].tex); gl.generateMipmap(gl.TEXTURE_3D); }
+  /** 缩略级与光照：只有流场变过才重算 */
+  relight() { if (!this.dirty) return; if (this.rev !== this.world.rev) this.solid(); this.mips(); fill(use('light', this.base(), { tS: this.S[0], tO: this.lv[0].open }), this.G); this.dirty = false; }
+}
+function tex2D(w, h) { return target(w, h, GPU.pf); }
+
+function buildPrograms() {
+  const S = (n, fs, d) => program(n, VS_FULL, fs, d);
+  S('solid', FS_SOLID); S('coarse', FS_COARSE); S('velf', FS_VELF); S('velm', FS_VELM); S('div', FS_DIV); S('rb', FS_RB); S('restr', FS_RESTR); S('prolo', FS_PROLO); S('proj', FS_PROJ);
+  S('scalf', FS_SCAL, '#define FWD\n'); S('scal', FS_SCAL); S('scalm', FS_SCAL, '#define MC\n'); S('light', FS_LIGHT); S('noise', FS_NOISE); S('wind', FS_WIND); S('movev', FS_MOVEV); S('moves', FS_MOVES);
+  S('march', FS_MARCH); S('comp', FS_COMP); S('down', FS_DOWN); S('up', FS_UP); S('tone', FS_TONE); S('fxaa', FS_FXAA);
+  program('scene', VS_SCENE, FS_SCENE); program('depth', VS_SCENE, FS_DEPTH); program('sheet', VS_SHEET, FS_SHEET); program('sky', VS_SKY, FS_SKY);
+}
+
+// ============================================================================
+// 七、绘制：阴影 → 场景 → 体积 → 合成 → 泛光 → 色调映射 → FXAA
+// ============================================================================
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const M4 = {
+  mul(a, b) { const o = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + i] * b[j * 4 + k]; o[j * 4 + i] = s; } return o; },
+  look(eye, at, up) { const f = norm(at.map((v, i) => v - eye[i])), s = norm(cross(f, up)), u = cross(s, f); return new Float32Array([s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, eye), -dot(u, eye), dot(f, eye), 1]); },
+  persp(tan, asp, n, f) { return new Float32Array([1 / (tan * asp), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); },
+  ortho(w, n, f) { return new Float32Array([2 / w, 0, 0, 0, 0, 2 / w, 0, 0, 0, 0, 2 / (n - f), 0, 0, 0, (f + n) / (n - f), 1]); },
+};
+/** 固定机位：眼点 (9, 9, 25) 看向 (0, 7, 0)，竖直视角 43.5°。可以转动，按 C 回到固定机位 */
+const cam = {
+  tan: Math.tan(0.38), near: 0.5, far: 200, shift: 0, home() { this.at = [0, 7, 0]; const d = [9, 2, 25]; this.dist = Math.hypot(...d); this.yaw = Math.atan2(d[0], d[2]); this.pitch = Math.asin(d[1] / this.dist); },
+  /** o 为画面中心的横向偏移（半个屏宽为 1），给控制台让位 */
+  build(asp, o = 0) {
+    const fit = Math.max(1, 1.35 / (asp * (1 + o))), c = Math.cos(this.pitch), D = this.dist * fit; this.eye = [this.at[0] + Math.sin(this.yaw) * c * D, Math.max(0.3, this.at[1] + Math.sin(this.pitch) * D), this.at[2] + Math.cos(this.yaw) * c * D];
+    const f = norm(this.at.map((v, i) => v - this.eye[i])), s = norm(cross(f, [0, 1, 0])), u = cross(s, f), P = M4.persp(this.tan, asp, this.near, this.far); P[8] = -o; this.vp = M4.mul(P, M4.look(this.eye, this.at, [0, 1, 0]));
+    this.u = { f, uEye: this.eye, uCx: s.map(v => v * this.tan * asp), uCy: u.map(v => v * this.tan), uCz: f.map((v, i) => v - o * s[i] * this.tan * asp), uNF: [this.near, this.far], uVP: this.vp }; this.flip = f[2] > 0 ? 1 : 0;
+  },
+};
+cam.home();
+
+/** 单位几何体：球、圆柱、盒、地面 */
+function meshes() {
+  const out = {}, make = (name, v) => { const vao = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 24, i * 12); } gl.bindVertexArray(null); out[name] = { vao, n: v.length / 6 }; };
+  const quad = (v, a, b, c, d) => { for (const p of [a, b, c, a, c, d]) v.push(...p[0], ...p[1]); };
+  let v = []; const U = 56, W = 28, sp = (i, j) => { const a = i / U * 2 * Math.PI, b = j / W * Math.PI, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; return [n, n]; }; for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) quad(v, sp(i, j), sp(i + 1, j), sp(i + 1, j + 1), sp(i, j + 1)); make('0', v);
+  v = []; for (let i = 0; i < U; i++) { const p = [i, i + 1].map(k => [Math.cos(k / U * 2 * Math.PI), Math.sin(k / U * 2 * Math.PI)]), s = (k, y) => [[p[k][0], y, p[k][1]], [p[k][0], 0, p[k][1]]]; quad(v, s(0, -1), s(0, 1), s(1, 1), s(1, -1)); for (const y of [1, -1]) for (const q of [[0, y, 0], [p[0][0], y, p[0][1]], [p[1][0], y, p[1][1]]]) v.push(...q, 0, y, 0); } make('1', v);
+  v = []; for (let a = 0; a < 3; a++) for (const s of [1, -1]) { const n = [0, 0, 0]; n[a] = s; const c = (x, y) => { const q = [0, 0, 0]; q[a] = s; q[(a + 1) % 3] = x; q[(a + 2) % 3] = y; return [q, n]; }; quad(v, c(-1, -1), c(1, -1), c(1, 1), c(-1, 1)); } make('2', v);
+  v = []; quad(v, [[-1, 0, -1], [0, 1, 0]], [[1, 0, -1], [0, 1, 0]], [[1, 0, 1], [0, 1, 0]], [[-1, 0, 1], [0, 1, 0]]); make('ground', v); return out;
+}
+
+class View {
+  constructor(world) {
+    this.world = world; this.mesh = meshes(); this.w = this.h = 0; this.vol = null; this.shadowRev = -1; const N = this.SN = 1024, t = this.shadow = tex2(N, N, gl.DEPTH_COMPONENT24, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    t.fbo.push(frameBuffer(() => { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t.tex, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); }));
+    const c = [0, 7, 0]; this.svp = M4.mul(M4.ortho(40, 5, 95), M4.look(c.map((v, i) => v + SUN[i] * 50), c, [0, 1, 0]));
+  }
+  resize(w, h) {
+    if (w === this.w && h === this.h) return; if (this.w) free(this.depth, this.hdr, this.mix, this.ldr, this.bloom, this.vol); this.w = w; this.h = h; this.vol = null;
+    this.depth = tex2(w, h, gl.DEPTH_COMPONENT24); this.hdr = target(w, h, gl.RGBA16F, gl.LINEAR, this.depth); this.ldr = target(w, h, gl.RGBA8, gl.LINEAR);
+    this.mix = { tex: this.hdr.tex, w, h, bytes: 0, fbo: [frameBuffer(() => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.hdr.tex, 0))] }; LIVE.tex++;   // 同一张颜色贴图，不挂深度：合成时要读深度
+    this.bloom = []; for (let i = 0, a = w, b = h; i < 5; i++) { a = Math.max(4, a >> 1); b = Math.max(4, b >> 1); this.bloom.push(target(a, b, gl.RGBA16F, gl.LINEAR)); }
+  }
+  /** 体积层：半分或全分。面片堆叠要做深度测试，另外挂上场景深度 */
+  layer(k, depth) {
+    const w = Math.max(8, Math.round(this.w * k)), h = Math.max(8, Math.round(this.h * k)); if (this.vol && this.vol.w === w && this.vol.h === h && this.vol.z === depth) return this.vol;
+    free(this.vol); this.vol = target(w, h, gl.RGBA16F, gl.NEAREST, depth ? this.depth : null); this.vol.z = depth; return this.vol;
+  }
+  geometry(prog, lit) {
+    const list = this.world.solids; for (const s of list) { const own = this.world.ball && s === list[list.length - 1]; use(prog, { uMove: s.c, uScale: s.h, uGround: 0, uTint: own ? [0.10, 0.42, 0.52] : [0.27, 0.275, 0.285] }); const m = this.mesh[s.t]; gl.bindVertexArray(m.vao); gl.drawArrays(gl.TRIANGLES, 0, m.n); }
+    if (lit) { use(prog, { uMove: [0, 0, 0], uScale: [150, 1, 150], uGround: 1, uTint: this.world.P.look.ground }); gl.bindVertexArray(this.mesh.ground.vao); gl.drawArrays(gl.TRIANGLES, 0, this.mesh.ground.n); }
+  }
+  /** o.draw 为渲染策略；其余为测试用的覆盖值：k 分辨率倍率，c 步长（体素数），max 步数上限，skip 跳空，jit 起点抖动，bloom 泛光，detail 细节噪声 */
+  render(sim, o = {}) {
+    const P = this.world.P, L = P.look, { w, h } = this, sheets = o.draw === 'sheets', k = o.k || (o.draw === 'half' ? 0.5 : 1); cam.build(w / h, o.offscreen ? 0 : cam.shift); sim.relight();
+    const glow = new Float32Array(16); P.glow.forEach((g, i) => glow.set(g, i * 4)); const env = { uSunC: L.sun, uSkyC: L.sky, uBg: L.bg, uTop: L.top, uGlow: glow, uFireK: P.fireK, uColA: P.colA, uColB: P.colB, uDetail: o.detail ?? 1 }, base = { ...sim.base(), ...cam.u, ...env, tS: sim.S[0], tG: sim.G };
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
+    if (this.shadowRev !== this.world.rev) {                                // 阴影图只在障碍变化时重画
+      this.shadowRev = this.world.rev; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo[0]); gl.viewport(0, 0, this.SN, this.SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
+      use('depth', base, { uVP: this.svp, uGlow: new Float32Array(16) }); this.geometry('depth', false); gl.disable(gl.POLYGON_OFFSET_FILL);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fbo[0]); gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT); use('scene', base, { tSh: this.shadow, uSVP: this.svp }); this.geometry('scene', true);
+    gl.depthMask(false); use('sky', base, { uRes: [w, h] }); gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3);                                                                       // 天空最后画，只补没有几何的像素
+    const v = this.layer(k, sheets);
+    if (sheets) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, v.fbo[0]); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.SRC_ALPHA);
+      use('sheet', base, { uCnt: sim.sn[2], uFlip: cam.flip }); gl.bindVertexArray(VAO0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sim.sn[2]); gl.disable(gl.DEPTH_TEST);
+    } else { gl.disable(gl.DEPTH_TEST); fill(use('march', base, { tD: this.depth, uRes: [v.w, v.h], uStep: sim.vox * (o.c || 1), uMax: o.max || sim.tier.steps, uSkip: o.skip === false ? 0 : sim.vox * 4, uJit: o.jit ?? 1 }), v); }
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); fill(use('comp', base, { tD: this.depth, tM: v, uRes: [w, h], uLow: [v.w, v.h] }), this.mix); gl.disable(gl.BLEND);
+    const glowOn = o.bloom !== false;
+    if (glowOn) {
+      let src = this.hdr; this.bloom.forEach((b, i) => { fill(use('down', { tC: src, uPx: [1 / src.w, 1 / src.h], uCut: i ? 0 : 1.0 }), b); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+      for (let i = this.bloom.length - 1; i > 0; i--) { const b = this.bloom[i], d = this.bloom[i - 1]; fill(use('up', { tC: b, uPx: [1 / b.w, 1 / b.h], uRes: [d.w, d.h], uGain: 0.75 }), d); } gl.disable(gl.BLEND);
+    }
+    fill(use('tone', { tC: this.hdr, tB: this.bloom[0], uRes: [w, h], uExp: L.exposure, uBloom: glowOn ? 0.55 : 0 }), this.ldr);
+    if (!o.offscreen) { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); use('fxaa', { tC: this.ldr, uRes: [w, h] }); gl.bindVertexArray(VAO0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    gl.depthMask(true);
+  }
+}
+
+// ============================================================================
+// 八、应用：状态、换档、起步自适应、主循环
+// ============================================================================
+/** store / draw / px 为 null 时跟随档位默认值 */
+const S = { tier: 2, store: null, draw: null, scene: 1, px: null, auto: true, paused: false, speed: 1, detail: 1 };
+let world, sim, view, ready = false, busy = false, last = 0, acc = 0, fps = 60, opened = 0, maxLate = 0, statFrom = 0, statFrames = 0, hud = 0, steps = 0;
+const flight = [];                                                         // 还没做完的帧的围栏
+
+const storeOf = t => { const s = S.store || t.store; return GPU.stores[s] ? s : 'rgba16f'; };
+const drawOf = () => S.draw || TIERS[S.tier].draw;
+const topTier = () => GPU.full ? 4 : 3;                                     // 压力退到 16 位时不开放最高档
+
+function fit() {
+  const dpr = Math.min(devicePixelRatio || 1, 2), cap = S.px || TIERS[S.tier].px, k = Math.min(1, Math.sqrt(cap / (innerWidth * innerHeight * dpr * dpr))) * dpr, w = Math.max(16, Math.round(innerWidth * k)), h = Math.max(16, Math.round(innerHeight * k));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } view.resize(w, h);
+}
+/** 换档：建新网格、搬流场、释放旧网格。场景、相机与障碍都不动。keepOld 时不释放，把旧网格交回去分批放 */
+function applyTier(id, keepOld) {
+  id = clamp(id | 0, 0, topTier()); const t = TIERS[id], store = storeOf(t); let left = null; S.tier = id;
+  if (!sim || sim.tier !== t) { const old = sim; if (old && old.dirty) old.mips(); sim = new Sim(world, t, store); if (old) { sim.solid(); sim.takeFrom(old); if (keepOld) left = old; else old.free(); } } else if (sim.store !== store) sim.setStore(store);
+  fit(); clock.reset(); syncUI(); return left;
+}
+const tick = () => new Promise(r => requestAnimationFrame(r));
+/** 分批释放旧网格：每帧最多放 8 MB */
+async function drain(old) { let n = 0; for (const t of old ? old.parts : []) { free(t); if ((n += t.bytes) > 8388608) { n = 0; await tick(); } } }
+function setTier(id) { stopAuto(); applyTier(id); }
+function setStore(s) { S.store = STORES[s] ? s : null; applyTier(S.tier); }
+function setDraw(d) { S.draw = DRAWS[d] ? d : null; clock.reset(); syncUI(); }
+function loadScene(id, P) { S.scene = clamp(id | 0, 1, SCENES.length); world.load(S.scene, P); sim.solid(); sim.clear(); acc = 0; syncUI(); }
+
+// ---------- 起步自动选档（只跑一次，封顶 T3），之后只降不升 ----------
+const auto = { phase: 'off', bad: 0, seen: 0, log: [] };
+function startAuto() { S.auto = true; auto.phase = 'probe'; auto.log = []; applyTier(1); }
+function stopAuto() { S.auto = false; auto.phase = 'off'; }
+async function autoTick(raw, behind) {
+  if (!S.auto || S.paused || document.hidden) return;
+  if (auto.phase === 'probe') {
+    let ms;
+    if (GPU.timer) { if (clock.ren.length < 30 || clock.sim.length < 10) return; ms = median(clock.sim) + median(clock.ren); }
+    else { if (clock.frame < 10) return; busy = true; ms = await fenceMs(20); busy = false; }                                      // 没有计时扩展：连续提交 20 帧，等围栏取平均
+    auto.log.push({ tier: S.tier, ms: Math.round(ms * 100) / 100 }); const next = S.tier === 1 && ms <= 6.5 ? 2 : S.tier === 2 && ms <= 6 ? 3 : 0;
+    if (next) applyTier(next); else { auto.phase = 'run'; auto.bad = 0; } if (S.tier === 3) auto.phase = 'run'; return;
+  }
+  const ms = GPU.timer ? clock.raw : behind ? raw * 1000 : 0;               // 没有计时扩展时，只有显卡确实没做完上一帧才算慢，避免把低刷新率屏幕误判成卡
+  if (GPU.timer && (ms === auto.seen || clock.frame < 20)) return; auto.seen = ms; auto.bad = ms > 17.5 ? auto.bad + 1 : 0;
+  if (auto.bad >= 24) { auto.bad = 0; const cap = S.px || TIERS[S.tier].px; if (cap > 0.9e6) { S.px = 0.9e6; fit(); clock.reset(); } else if (S.tier > 0) applyTier(S.tier - 1); auto.log.push({ tier: S.tier, px: S.px, ms: Math.round(ms * 10) / 10 }); }
+}
+
+// ---------- 主循环：60 Hz 固定步，每个显示帧最多一步 ----------
+function paint() { if (document.body.classList.contains('bare')) cam.shift = 0; view.render(sim, { draw: drawOf(), detail: S.detail }); }
+function frame(now) {
+  requestAnimationFrame(frame); if (!ready || busy) { last = now; return; }
+  while (flight.length) { const r = gl.clientWaitSync(flight[0], 0, 0); if (r === gl.TIMEOUT_EXPIRED) break; gl.deleteSync(flight.shift()); }
+  const raw = (now - last) / 1000; if (raw <= 0) return; last = now; const behind = flight.length > 0;
+  if (flight.length > 2) { gpuWait(); while (flight.length) gl.deleteSync(flight.shift()); }                                         // 显卡手里压着三帧时停下来等它做完，避免越排越长
+  if (!opened) opened = now; else { fps += (1 / raw - fps) * (raw > 0.1 ? 0.3 : 0.06); if (now - opened > 1000) maxLate = Math.max(maxLate, raw * 1000); }
+  if (now - opened > 4000) { if (!statFrom) { statFrom = now; clock.acc = { sim: 0, simN: 0, ren: 0, renN: 0 }; } else statFrames++; }
+  fit(); aim(raw); beat.n++; let h = 0;
+  if (!S.paused) { acc = Math.min(acc + Math.min(raw, 0.05) * S.speed, 0.05); if (acc >= 1 / 60 - 0.002) { h = acc < 1 / 50 ? 1 / 60 : Math.min(acc, 1 / 40); acc = Math.max(0, acc - h); } }   // 慢于 40 帧时放慢时间，不补步
+  if (h) { brush.feed(h); clock.begin('sim'); sim.step(h); sim.relight(); clock.end(); steps++; }
+  clock.begin('ren'); paint(); clock.end(); flight.push(gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)); gl.flush(); clock.frame++; if (GPU.timer) clock.poll();
+  autoTick(raw, behind); if ((hud += raw) > 0.25) { hud = 0; readout(); }
+}
+
+/** 连续提交 n 帧（每帧一步求解加一次绘制），等围栏，返回每帧毫秒。不受垂直同步限制 */
+async function fenceMs(n) { const m = Math.ceil(n / 5), group = []; await fence(); for (let k = 0; k < 5; k++) { const t = performance.now(); for (let i = 0; i < m; i++) { sim.step(); sim.relight(); paint(); } await fence(); group.push((performance.now() - t) / m); } return group.sort((x, y) => x - y)[2]; }   // 分五组取中位数，别的程序偶尔抢一下显卡不影响结果
+/** 逐档实测：同一场景、固定机位从头开始，每档先走 warm 步再测 frames 帧。某档超过 80 毫秒就停，更高档标为不建议。
+ *  测完切回原档：先建好新网格，再每帧只释放一张旧贴图。一次全放偶尔会让驱动停三百毫秒 */
+async function bench({ tiers = [0, 1, 2, 3, 4], warm = 40, frames = 75, onStart, onRow, onBack } = {}) {
+  if (busy) return null; busy = true; const keep = { tier: S.tier, auto: S.auto, phase: auto.phase, P: world.P, fadeK: world.fadeK, ball: world.ball, cam: { ...cam } }, rows = []; let stop = false; stopAuto(); cam.home(); cam.shift = 0;
+  try {
+    for (const id of tiers.filter(t => t <= topTier())) {
+      if (stop) { const row = { tier: id, skipped: true }; rows.push(row); if (onRow) onRow(row); continue; } if (onStart) { onStart(id); await tick(); await tick(); }
+      await drain(applyTier(id, true)); loadScene(S.scene); for (let i = 0; i < warm; i++) sim.step(); const ms = await fenceMs(frames);
+      const row = { tier: id, store: sim.store, draw: drawOf(), scene: S.scene, ms, fps: 1000 / ms, vramMb: sim.bytes / 1048576, cells: sim.cells, w: view.w, h: view.h }; rows.push(row); if (onRow) onRow(row); if (ms > 80) stop = true;
+    }
+  } finally {
+    const probing = keep.auto && keep.phase === 'probe', id = probing ? 1 : keep.tier; if (onBack && rows.length) { onBack(rows, id); await tick(); await tick(); }
+    await drain(applyTier(id, true)); world.P = keep.P; world.fadeK = keep.fadeK; world.ball = keep.ball; world.syncSolids(); Object.assign(cam, keep.cam); paint(); await fence();
+    if (probing) startAuto(); else { S.auto = keep.auto; auto.phase = keep.phase; } busy = false; last = performance.now(); acc = 0;
+  }
+  return rows;
+}
+/** 实时统计。gpuMs 是含一步求解的整帧耗时（求解平均 + 绘制平均），不是被空帧摊薄的平均 */
+function stats() {
+  const a = clock.acc, sm = a && a.simN ? a.sim / a.simN : clock.simMs, rm = a && a.renN ? a.ren / a.renN : clock.renMs, err = gl.getError(); if (err) errors.push('WebGL 错误 0x' + err.toString(16));
+  return { fps: statFrames && statFrom ? statFrames / ((last - statFrom) / 1000) : fps, gpuMs: sm + rm, simMs: sm, renderMs: rm, maxLate, frames: statFrames, steps, tier: S.tier, store: sim.store, draw: drawOf(), scene: S.scene, w: view.w, h: view.h, cells: sim.cells, vramMb: sim.bytes / 1048576, live: { ...LIVE }, gpuName: GPU.name, timer: !!GPU.timer, pressure: GPU.pf === gl.R32F ? 'R32F' : GPU.pf === gl.R16F ? 'R16F' : 'RGBA16F', auto: S.auto, phase: auto.phase, autoLog: auto.log, time: world.time, errors: [...errors] };
+}
+
+// ---------- 测试钩子：只在验收脚本里调用，平时不执行 ----------
+/** 测试专用的着色器，第一次用到时才编译 */
+function testProgram(name, fs) { if (!PROG[name]) { program(name, VS_FULL, fs); finish(PROG[name]); } }
+const probe = {
+  /** 压力方程相对残差 ‖f − Ap‖ / ‖f‖ */
+  residual() {
+    testProgram('resid', FS_RESID); const l = sim.lv[0], d = target(l.rhs.w, l.rhs.h, gl.RGBA16F); fill(use('resid', { tO: l.open, tP: l.p[0], tR: l.rhs, uL: l.id, uX: [l.cx, 0, 0, 0] }), d); const a = new Float32Array(d.w * d.h * 4); gl.readPixels(0, 0, d.w, d.h, gl.RGBA, gl.FLOAT, a); free(d);
+    let r = 0, f = 0; for (let i = 0; i < a.length; i += 4) { r += a[i] * a[i]; f += a[i + 1] * a[i + 1]; } return Math.sqrt(r / Math.max(f, 1e-12));
+  },
+  /** 标量体解码后的物理值，每体素 4 个浮点（甲、温度、乙、1） */
+  scalars() {
+    testProgram('decode', FS_DECODE); const [w, h, n] = sim.sn, d = target(w, h, gl.RGBA16F), out = new Float32Array(w * h * n * 4), o = use('decode', sim.base(), { tS: sim.S[0] });
+    for (let k = 0; k < n; k++) { gl.uniform1i(o.u.uK[0], k); gl.bindVertexArray(VAO0); gl.viewport(0, 0, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, d.fbo[0]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.readPixels(0, 0, w, h, gl.RGBA, gl.FLOAT, out.subarray(k * w * h * 4, (k + 1) * w * h * 4)); } free(d); return out;
+  },
+  /** 某点所在格子负向面上的速度 */
+  velocity(p) { const g = p.map((v, i) => Math.floor((v - DOM.min[i]) / sim.h)), a = new Float32Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, sim.V[0].fbo[g[2]]); gl.readPixels(g[0], g[1], 1, 1, gl.RGBA, gl.FLOAT, a); return [a[0], a[1], a[2]]; },
+  /** 按给定参数画一帧，返回色调映射后、抗锯齿前的 8 位像素 */
+  shot(o) { view.render(sim, { draw: 'half', bloom: false, offscreen: true, detail: S.detail, ...o }); const a = new Uint8Array(view.w * view.h * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, view.ldr.fbo[0]); gl.readPixels(0, 0, view.w, view.h, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; },
+  halt(on) { busy = on; if (!on) last = performance.now(); }, setBall(p, r) { world.setBall(p, r); }, fence, fenceMs, get sim() { return sim; }, get world() { return world; }, get view() { return view; }, cam, clock,
+};
+
+// ============================================================================
+// 九、自动评选。judge 是纯函数：只看传入的数据，不读页面状态
+// ============================================================================
+/** 细节能量 E，T0–T4，来自方案文档 2.5 节的原型实测（RGBA16F）：热烟火柱、绕柱烟风 */
+const ENERGY = [[12.9, 14.7, 21.8, 22.9, 25.7], [4.1, 4.5, 5.4, 6.3, 7.3]];
+/** 存储格式误差 [PSNR 分贝, 烟量比]，T0–T4，来自 2.4 节。没有单独测过的 T0 借用 T1、T4 借用 T3 */
+const LOSS = {
+  rgba8: [[23.0, 0.85], [23.0, 0.85], [26.5, 0.92], [25.9, 0.92], [25.9, 0.92]],
+  rgb10: [[34.9, 0.97], [34.9, 0.97], [39.9, 1.01], [40.5, 1.01], [40.5, 1.01]],
+};
+const BUDGET = 11.7;                                                        // 60 FPS 留 30% 余量，毫秒
+/** 综合画质 = 画质分 Q × (0.7 + 0.3 × 格式系数 F) */
+function quality(tier, store) {
+  const Q = clamp(ENERGY.reduce((s, e) => s + e[tier] / e[4], 0) / ENERGY.length, 0, 1), l = LOSS[store];
+  const F = l ? clamp((l[tier][0] - 20) / 20, 0, 1) * clamp(1 - Math.abs(l[tier][1] - 1) * 2, 0, 1) : 1; return Q * (0.7 + 0.3 * F);
+}
+/** rows 每项为 { tier, ms, store }，跳过的档带 skipped。返回每档综合画质与三项结论（档号，没有则为 null），
+ *  near 是得分与甜点档相差不到 0.05 的其他档，只用来提示，不影响结论。
+ *  得分相同取画质高的一档：最快与最好的两档归一后都恰好是 0 分，中间档又不划算时，就会出现这种平局 */
+function judge(rows) {
+  const list = rows.filter(r => !r.skipped && r.ms > 0).map(r => ({ tier: r.tier, ms: r.ms, q: quality(r.tier, r.store) }));
+  const top = (a, score) => { let m = null, s = 0; for (const r of a) { const v = score(r); if (!m || v > s + 1e-9 || (v > s - 1e-9 && r.q > m.q)) { m = r; s = v; } } return m ? m.tier : null; };
+  const fit = list.filter(r => r.ms <= BUDGET), unit = get => { const v = fit.map(get), lo = Math.min(...v), hi = Math.max(...v); return r => hi - lo < 1e-9 ? 0 : (get(r) - lo) / (hi - lo); };
+  const x = unit(r => Math.log(r.ms)), y = unit(r => r.q), score = r => y(r) - x(r), sweet = top(fit, score), peak = sweet === null ? 0 : score(fit.find(r => r.tier === sweet));
+  return { q: Object.fromEntries(list.map(r => [r.tier, r.q])), best: top(list, r => r.q), lean: top(list, r => r.q / r.ms), sweet, near: fit.filter(r => r.tier !== sweet && score(r) > peak - 0.05).map(r => r.tier) };
+}
+/** ?selftest=1：三组固定输入，再加两条边界。毫秒依次为 T0–T4，0 表示跳过；T0–T3 用 RGB10_A2，T4 用 RGBA16F */
+const CASES = [
+  { name: '核显，方案文档 2.2 节', ms: [2.7, 3.2, 6.7, 11.1, 19.2], want: [4, 0, 2] },
+  { name: '独显，方案文档 2.2 节', ms: [0.4, 0.4, 0.7, 1.1, 2.3], want: [4, 1, 2] },
+  { name: '核显，本页实测（T0 与 T2 平局）', ms: [3.15, 4.41, 7.47, 12.89, 28.44], want: [4, 0, 2] },
+  { name: '边界：慢机器，只有 T0 达标', ms: [9, 14, 30, 85, 0], want: [3, 0, 0] },
+  { name: '边界：没有一档达标', ms: [13, 20, 45, 90, 0], want: [3, 0, null] },
+];
+function selftest() {
+  const cases = CASES.map(c => { const j = judge(c.ms.map((ms, tier) => ms ? { tier, ms, store: TIERS[tier].store } : { tier, skipped: true })), got = [j.best, j.lean, j.sweet]; return { name: c.name, ms: c.ms, want: c.want, got, ok: got.every((v, i) => v === c.want[i]) }; });
+  return { ok: cases.every(c => c.ok), cases };
+}
+
+// ============================================================================
+// 十、控制台、画笔与实测卡片
+// ============================================================================
+const ui = {}, calm = matchMedia('(prefers-reduced-motion: reduce)').matches, narrow = matchMedia('(max-width: 760px)');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const mb = bytes => { const v = bytes / 1048576; return (v < 10 ? v.toFixed(1) : Math.round(v)) + ' MB'; };
+const wan = n => (n < 1e5 ? (n / 1e4).toFixed(1) : Math.round(n / 1e4)) + ' 万';
+const tierName = id => id === null ? '无' : `T${id} ${TIERS[id].name}`;
+/** 显卡名去掉 ANGLE 外壳、设备号与接口版本 */
+const gpuShort = name => { const m = /^ANGLE \([^,]+, (.+?)(?: \(0x[0-9A-Fa-f]+\))?(?:,| Direct3D| OpenGL| Vulkan|\)$)/.exec(name); return (m ? m[1] : name).replace('ANGLE Metal Renderer: ', '').replace(/ Laptop GPU| GPU$/, s => s.startsWith(' Laptop') ? ' Laptop' : ''); };
+
+/** 某档网格占用的显存，算法与 Sim 的分配一致，用来在切换前就标出数字 */
+function tierBytes(t, store) {
+  const all = a => a[0] * a[1] * a[2], cells = all(t.v) * t.ratio ** 3, b = STORES[store].bytes; let sum = all(t.v.map(v => v + 1)) * 24 + cells / 2 + cells * b * 16 / 7 + (t.mac ? cells * b : 0);
+  for (let a = t.v; ; a = a.map(v => v / 2)) { const cols = Math.max(1, Math.round(Math.sqrt(a[2] * a[1] / a[0]))); sum += all(a.map(v => v + 1)) * 4 + 3 * a[0] * cols * a[1] * Math.ceil(a[2] / cols) * BYTES[GPU.pf]; if (a.some(v => v % 2 || v < 8)) return sum; }
+}
+
+// ---------- 画笔：全部用求解器现成的发射器与小球，不另开计算 ----------
+const BRUSHES = [['smoke', '烟', '拖动喷烟'], ['fire', '火', '拖动喷火'], ['swirl', '旋涡', '按住搅出一个旋涡'], ['push', '推风', '朝拖动方向吹风'], ['ball', '小球', '点画面放下小球，再拖着小球走']];
+const brush = {
+  kind: 'smoke', r: 1.3, power: 1, depth: 0, on: false, at: [0, 7, 0], from: [0, 7, 0], v: [0, 0, 0], dir: null, grab: null,
+  /** 屏幕点 → 正对镜头的平面上的世界坐标。平面默认过视线焦点，depth 沿视线前后移；through 给出时平面过那一点。结果夹在体积域内 */
+  spot(x, y, through) {
+    const u = cam.u, a = x / innerWidth * 2 - 1, b = 1 - y / innerHeight * 2, q = through || cam.at.map((v, i) => v + u.f[i] * this.depth), z = dot(q.map((v, i) => v - u.uEye[i]), u.f);
+    return u.uEye.map((v, i) => clamp(v + (u.uCz[i] + a * u.uCx[i] + b * u.uCy[i]) * z, DOM.min[i] + 0.6, DOM.min[i] + DOM.size[i] - 0.6));
+  },
+  start(x, y) {
+    this.on = true; this.v = [0, 0, 0]; this.dir = null; this.grab = null;
+    if (this.kind === 'ball') {                                             // 点中小球就抓住，点在空处则放到那里
+      const b = world.ball, p = b && this.spot(x, y, b.c); if (b && Math.hypot(...p.map((v, i) => v - b.c[i])) < b.r * 1.25) { this.grab = { c: [...b.c], d: b.c.map((v, i) => v - p[i]) }; return; }
+      const q = this.spot(x, y); world.setBall(q, this.r); this.grab = { c: q, d: [0, 0, 0] }; syncUI(); return;
+    }
+    this.at = this.from = this.spot(x, y); if (this.kind === 'fire') world.ignite();
+  },
+  move(x, y) { if (!this.on) return; if (this.kind === 'ball') { const g = this.grab, p = this.spot(x, y, g.c); world.setBall(p.map((v, i) => v + g.d[i]), this.r); } else this.at = this.spot(x, y); },
+  stop() { this.on = false; world.extra = []; },
+  /** 每走一步求解前调用：把这一步划过的线段铺成几个发射器，快速拖动也不断开 */
+  feed(dt) {
+    if (!this.on || this.kind === 'ball') return; const a = this.from, b = this.at, d = b.map((v, i) => v - a[i]), len = Math.hypot(...d), k = this.power, r = this.r, room = MAX_SRC - world.P.sources.length; this.from = b;
+    this.v = this.v.map((v, i) => v + (clamp(d[i] / dt, -16, 16) - v) * 0.35); const speed = Math.hypot(...this.v); if (speed > 0.8) this.dir = this.v.map(v => v / speed);
+    if (this.kind === 'swirl') {
+      const f = cam.u.f, s = norm(cam.u.uCx), u = cross(s, f), n = Math.min(8, room);                                        // 八个发射器围成一圈，各沿切线推
+      world.extra = Array.from({ length: n }, (_, i) => { const t = i / n * 2 * Math.PI, c = Math.cos(t), z = Math.sin(t); return Source({ p: b.map((v, j) => v + (s[j] * c + u[j] * z) * r), r: r * 0.6, a: 0.25, v: s.map((v, j) => (u[j] * c - v * z) * 9 * k), pull: 14 }); }); return;
+    }
+    const n = clamp(Math.ceil(len / (r * 0.6)), 1, Math.min(6, room)), at = i => a.map((v, j) => v + d[j] * (i + 1) / n), make = {
+      smoke: p => Source({ p, r, a: Math.min(2, 0.9 * k), v: [this.v[0] * 0.5, this.v[1] * 0.5 + 1, this.v[2] * 0.5], pull: 5 }),
+      fire: p => Source({ p, r, a: 0.35, T: Math.min(4, 2.6 * k), v: this.v.map(v => v * 0.4), pull: 2, push: [0, 16 * k, 0] }),
+      push: p => Source({ p, r: r * 1.3, v: (this.dir || cam.u.f).map(v => v * 13 * k), pull: 16 }),
+    }[this.kind];
+    world.extra = Array.from({ length: n }, (_, i) => make(at(i))); if (this.kind === 'fire') world.flare(b);
+  },
+};
+
+// ---------- 滑杆 ----------
+const SLIDERS = [
+  { t: '时间流速', u: '×', a: 0.25, b: 1.5, s: 0.05, get: () => S.speed, set: v => { S.speed = v; } },
+  { t: '横风', u: 'm/s', a: -10, b: 10, s: 0.5, get: () => world.P.wind[0], set: v => { world.P.wind[0] = v; } },
+  { t: '热浮力', u: 'm/s²', a: 0, b: 14, s: 0.5, get: () => world.P.beta[1], set: v => { world.P.beta[1] = v; } },
+  { t: '消散', u: '×', a: 0, b: 4, s: 0.1, get: () => world.fadeK, set: v => { world.setFade(v); } },
+  { t: '火光', u: '×', a: 0, b: 2, s: 0.05, get: () => world.P.fireK, set: v => { world.P.fireK = v; } },
+  { t: '曝光', u: '×', a: 0.4, b: 2, s: 0.05, get: () => world.P.look.exposure, set: v => { world.P.look.exposure = v; } },
+  { t: '烟雾细节', u: '×', a: 0, b: 2, s: 0.05, get: () => S.detail, set: v => { S.detail = v; } },
+  { t: '画布上限', u: '万像素', a: 40, b: 400, s: 10, get: () => (S.px || TIERS[S.tier].px) / 1e4, set: v => { S.px = v * 1e4; } },
+];
+const BRUSH_ROWS = [
+  { t: '半径', u: 'm', a: 0.6, b: 2.6, s: 0.1, get: () => brush.r, set: v => { brush.r = v; if (world.ball) world.setBall(world.ball.to, v); } },
+  { t: '力度', u: '×', a: 0.2, b: 1.5, s: 0.05, get: () => brush.power, set: v => { brush.power = v; } },
+  { t: '前后', u: 'm', a: -7, b: 7, s: 0.5, get: () => brush.depth, set: v => { brush.depth = v; } },
+];
+function paintRow(d) { const v = d.get(); d.inp.value = v; d.inp.style.setProperty('--p', clamp((v - d.a) / (d.b - d.a), 0, 1) * 100 + '%'); d.out.textContent = `${d.s >= 1 ? Math.round(v) : d.s >= 0.1 ? v.toFixed(1) : v.toFixed(2)} ${d.u}`; }
+/** 滑杆恢复默认：物理与外观回到场景设定，流场不清空 */
+function undo() { world.tune(); S.speed = S.detail = 1; S.px = null; fit(); syncUI(); }
+
+function setPanel(on) { document.body.classList.toggle('closed', !on); ui.tab.setAttribute('aria-expanded', on); ui.tab.title = on ? '收起控制台（Tab）' : '展开控制台（Tab）'; }
+/** 控制台展开时把画面中心让到左边，体积不被挡住。换档与测试画面不受影响 */
+function aim(raw) {
+  const B = document.body.classList, to = B.contains('closed') || B.contains('bare') || B.contains('testing') || narrow.matches ? 0 : -300 / innerWidth; cam.shift = calm || !raw || Math.abs(to - cam.shift) < 1e-4 ? to : cam.shift + (to - cam.shift) * Math.min(1, raw * 14);
+}
+/** 重置：清空流场重新开始，滑杆保持不变 */
+function restart() { loadScene(S.scene, world.P); }
+function pause() { S.paused = !S.paused; syncUI(); }
+
+function buildUI() {
+  for (const id of ['tab', 'fps', 'ms', 'split', 'info', 'igpu', 'auto', 'storeback', 'drawback', 'noball', 'pause', 'ring', 'card', 'state', 'picks', 'source', 'copy', 'again']) ui[id] = $('#' + id);
+  const seg = (box, list, on) => { ui[box] = list.map(([v, text, title, off]) => { const b = el('button', '', text); b.type = 'button'; b.title = title || ''; b.disabled = !!off; b.v = v; b.onclick = () => on(v); $('#' + box).append(b); return b; }); };
+  seg('scenes', SCENES.map(s => [s.id, s.name, s.see]), id => loadScene(id)); ui.scenes.forEach(b => b.prepend(el('i', '', b.v)));
+  ui.tiers = TIERS.filter(t => t.id <= topTier()).map(t => {
+    const b = el('button'), n = t.v.map(v => v * t.ratio); b.type = 'button'; b.v = t.id; b.mem = el('em'); b.append(el('b', '', 'T' + t.id), el('strong', '', t.name), b.mem, el('span', '', `${n.join('×')} · ${wan(n[0] * n[1] * n[2])}体素`));
+    b.title = `标量格 ${n.join('×')}，速度格 ${t.v.join('×')}。显存不含屏幕缓冲`; b.onclick = () => setTier(t.id); $('#tiers').append(b); return b;
+  });
+  seg('stores', Object.entries(STORES).map(([k, s]) => [k, s.name, GPU.stores[k] ? `每体素 ${s.bytes} 字节${k === 'rgb10' ? '，T0–T3 默认' : k === 'rgba16f' ? '，T4 默认' : ''}` : '本机显卡不支持写入这种格式', !GPU.stores[k]]), setStore);
+  seg('draws', [['half', '半分步进', '一半分辨率步进，再按深度放大。T0–T3 默认'], ['full', '全分步进', '全分辨率步进。T4 默认'], ['sheets', '面片堆叠', '每层体素一张半透明面片，旧做法，作对照']], setDraw);
+  seg('brushes', BRUSHES, v => { brush.kind = v; ui.ring.hidden = true; syncUI(); });
+  const row = (d, host) => { const r = el('label', 'row'); d.inp = el('input'); Object.assign(d.inp, { type: 'range', min: d.a, max: d.b, step: d.s }); d.out = el('output'); d.inp.oninput = () => { d.set(+d.inp.value); paintRow(d); }; r.append(el('span', '', d.t), d.inp, d.out); host.append(r); };
+  BRUSH_ROWS.forEach(d => row(d, $('#brushrow'))); SLIDERS.forEach(d => row(d, $('#params')));
+  ui.auto.onclick = () => startAuto(); ui.storeback.onclick = () => setStore(null); ui.drawback.onclick = () => setDraw(null); ui.noball.onclick = () => { world.setBall(null); syncUI(); }; $('#undo').onclick = undo;
+  $('#run').onclick = ui.again.onclick = runBench; $('#reset').onclick = restart; ui.pause.onclick = pause; ui.tab.onclick = () => setPanel(document.body.classList.contains('closed')); $('#shut').onclick = closeCard; ui.copy.onclick = copyReport;
+  for (const box of [$('#panel'), ui.tab, ui.card]) box.addEventListener('click', e => { if (e.detail && e.target.closest('button') && document.activeElement) document.activeElement.blur(); });   // 鼠标点过的按钮不留焦点，免得空格键误触
+  ui.igpu.hidden = !isIntegrated(); ui.gpu = gpuShort(GPU.name); ui.info.title = GPU.name; addEventListener('storage', versus); addEventListener('focus', versus); versus();
+}
+function mark(list, v) { for (const b of list) { b.classList.toggle('on', b.v === v); b.setAttribute('aria-pressed', b.v === v); } }
+function syncUI() {
+  if (!ui.scenes || !sim) return; const P = world.P; $('#no').textContent = P.id; $('#name').textContent = P.name; $('#see').textContent = P.see;
+  mark(ui.scenes, S.scene); mark(ui.tiers, S.tier); mark(ui.stores, sim.store); mark(ui.draws, drawOf()); mark(ui.brushes, brush.kind);
+  for (const b of ui.tiers) b.mem.textContent = mb(b.v === S.tier ? sim.bytes : tierBytes(TIERS[b.v], storeOf(TIERS[b.v])));
+  ui.storeback.hidden = !S.store; ui.drawback.hidden = !S.draw; ui.noball.hidden = !world.ball; ui.pause.firstChild.data = S.paused ? '继续' : '暂停'; ui.pause.classList.toggle('on', S.paused);
+  [...BRUSH_ROWS, ...SLIDERS].forEach(paintRow); readout();
+}
+const beat = { t: 0, n: 0, fps: 0 };                                        // 帧率按实际画出的帧数算，不用间隔的倒数求平均
+function readout() {
+  if (!sim || !view || !ui.fps) return; const now = performance.now(), testing = document.body.classList.contains('testing'), on = clock.renMs > 0 && !testing; if (now - beat.t > 200) { if (beat.n && beat.t) beat.fps = beat.n * 1000 / (now - beat.t); beat.t = now; beat.n = 0; }
+  ui.fps.textContent = beat.fps && !testing ? Math.round(beat.fps) : '—'; ui.ms.textContent = on ? (clock.simMs + clock.renMs).toFixed(1) : '—'; ui.split.textContent = testing ? '正在实测' : on ? `求解 ${clock.simMs.toFixed(1)} + 渲染 ${clock.renMs.toFixed(1)}` : GPU.timer ? '' : '浏览器没有显卡计时';
+  ui.info.textContent = `${tierName(S.tier)} · 显存 ${mb(sim.bytes)} · ${ui.gpu}`; const probing = auto.phase === 'probe'; ui.auto.textContent = S.auto ? probing ? '正在自动选档' : '已自动选档' : '改回自动'; ui.auto.disabled = S.auto; if (ui.here) ui.here.textContent = on ? `${(clock.simMs + clock.renMs).toFixed(1)} ms` : '—'; if (ui.hereName) ui.hereName.textContent = `本页 T${S.tier}`;
+}
+
+// ---------- 新旧方案对照：旧页面把实测写进本机存储，这里只读，没有就写“尚未测” ----------
+function versus() {
+  const body = $('#versus tbody'), read = key => { try { const d = JSON.parse(localStorage.getItem(key)); return d && d.gpuMs > 0 ? d : null; } catch { return null; } }; body.textContent = '';
+  for (const [key, name] of [['vtf.fluid-lab.legacy', '多层面片，旧参数'], ['vtf.fluid-lab', '多层面片，优化后']]) {
+    const d = read(key), tr = el('tr'), a = el('td', '', name), b = el('td', d ? '' : 'none', d ? `${(+d.gpuMs).toFixed(1)} ms` : '尚未测');
+    if (d) { b.title = `${d.fps} FPS，${d.layers} 层，测于 ${new Date(d.at).toLocaleString('zh-CN')}`; if (d.gpu && d.gpu !== GPU.name) a.append(el('small', '', `在另一块显卡上测的：${gpuShort(String(d.gpu))}`)); } tr.append(a, b); body.append(tr);
+  }
+  const tr = el('tr'); ui.hereName = el('td'); ui.here = el('td'); tr.append(ui.hereName, ui.here); body.append(tr); readout();
+}
+
+// ---------- 一键实测与结果卡片 ----------
+let report = '';
+const say = (text, wait) => { ui.state.textContent = text; ui.state.classList.toggle('wait', !!wait); };
+const cellsOf = t => t.v.map(v => v * t.ratio).join('×');
+function openCard(title, heads) {
+  $('#cardt').textContent = title; $('#sheet thead').textContent = $('#sheet tbody').textContent = ui.picks.textContent = ui.source.textContent = ''; ui.copy.hidden = ui.again.hidden = true;
+  const tr = el('tr'); heads.forEach(([t, cls]) => tr.append(el('th', cls, t))); $('#sheet thead').append(tr); ui.card.hidden = false;
+}
+function closeCard() { if (!document.body.classList.contains('testing')) ui.card.hidden = true; }
+/** 一行：r 为实测结果，跳过或不支持的档写明原因 */
+function fillRow(tr, id, r, q, why) {
+  const t = TIERS[id], name = el('td'); name.append(el('b', '', 'T' + id), t.name); tr.className = r ? r.skipped ? 'off' : '' : 'off'; tr.textContent = ''; tr.append(name, el('td', 'wide', cellsOf(t)));
+  if (why || (r && r.skipped)) { const n = el('td', 'note', why || '本机不建议'); n.colSpan = 4; tr.append(n); return; }
+  for (const v of r ? [Math.round(r.fps), r.ms.toFixed(r.ms < 1 ? 2 : 1), mb(r.vramMb * 1048576), q === undefined ? '' : q.toFixed(2)] : ['', '', '', '']) tr.append(el('td', '', v));
+}
+async function runBench() {
+  const fixed = [S.store && STORES[S.store].name, S.draw && DRAWS[S.draw], S.px && `画布上限 ${Math.round(S.px / 1e4)} 万像素`].filter(Boolean), scene = `${SCENES[S.scene - 1].name}，固定机位，${fixed.length ? `各档都按手动设置：${fixed.join('、')}` : '各档用默认格式与渲染策略'}`;
+  if (busy) return null; const body = $('#sheet tbody'), line = {}; brush.stop(); brush.on = false;
+  openCard('五档实测', [['档位'], ['标量格', 'wide'], ['FPS'], ['毫秒'], ['显存'], ['综合画质']]);
+  for (const t of TIERS) { line[t.id] = el('tr'); body.append(line[t.id]); fillRow(line[t.id], t.id, null, undefined, t.id > topTier() ? '本机显卡不支持' : ''); }
+  document.body.classList.add('testing'); $('#panel').inert = ui.tab.inert = true; ui.ring.hidden = true; say('准备实测…', true);
+  try {
+    return await bench({
+      onStart(id) { for (const k in line) line[k].classList.toggle('now', +k === id); say(`正在测 ${tierName(id)}：同一场景从头走 40 步，再测 75 帧`, true); },
+      onRow(r) { fillRow(line[r.tier], r.tier, r); line[r.tier].classList.remove('now'); },
+      onBack(rows, id) { showReport(rows, line, scene); say(`实测完成，正在分批释放显存并切回 ${tierName(id)}…`, true); },
+    });
+  } finally { document.body.classList.remove('testing'); $('#panel').inert = ui.tab.inert = false; beat.t = beat.n = beat.fps = 0; say(`${scene}。${S.auto ? '已切回自动选档。' : `已切回 ${tierName(S.tier)}。`}`); syncUI(); }
+}
+function showReport(rows, line, scene) {
+  const j = judge(rows), by = id => rows.find(r => r.tier === id), stamp = new Date().toLocaleString('zh-CN', { hour12: false }); for (const r of rows) fillRow(line[r.tier], r.tier, r, j.q[r.tier]);
+  const picks = [
+    ['画质最佳', j.best, id => `综合画质 ${j.q[id].toFixed(2)}`], ['效率最高', j.lean, id => `每毫秒画质 ${(j.q[id] / by(id).ms).toFixed(2)}`],
+    ['甜点档', j.sweet, id => `${by(id).ms.toFixed(1)} ms，60 FPS 余量 ${Math.round((1 - by(id).ms * 60 / 1000) * 100)}%${j.near.length ? `。${j.near.map(t => 'T' + t).join('、')} 得分接近，重测可能会变` : ''}`],
+  ].map(([name, id, note]) => ({ name, id, note: id === null ? `没有一档低于 ${BUDGET} ms` : note(id) }));
+  ui.picks.textContent = ''; picks.forEach((p, i) => { const b = el('button', i === 2 ? 'sweet' : ''); b.type = 'button'; b.disabled = p.id === null; b.title = p.id === null ? '' : '点一下切到这一档'; b.append(el('span', '', p.name), el('strong', '', tierName(p.id)), el('span', '', p.note)); b.onclick = () => { setTier(p.id); say(`已切到 ${tierName(p.id)}。`); }; ui.picks.append(b); });
+  const source = `毫秒和 FPS 是本机现场测的，不受屏幕刷新率限制。综合画质不是现场测的，引用方案文档 2.5 节（细节能量）和 2.4 节（格式误差）的原型实测。甜点档只在 ${BUDGET} ms 以内的档里选，即 60 FPS 留 30% 余量。`; ui.source.textContent = source; ui.copy.hidden = ui.again.hidden = false; ui.copy.textContent = '复制结果';
+  report = ['三维体积流体 · 五档实测', `显卡：${ui.gpu}`, `场景：${scene}`, `时间：${stamp}`, '',
+    ...rows.map(r => `${tierName(r.tier)}  ${cellsOf(TIERS[r.tier])}  ` + (r.skipped ? '本机不建议' : `${STORES[r.store].name}  ${DRAWS[r.draw]}  画布 ${r.w}×${r.h}  ${Math.round(r.fps)} FPS  ${r.ms.toFixed(2)} ms  ${mb(r.vramMb * 1048576)}  综合画质 ${j.q[r.tier].toFixed(2)}`)), '',
+    ...picks.map(p => `${p.name}：${tierName(p.id)}（${p.note}）`), '', source].join('\n');
+}
+async function copyReport() {
+  let ok = false; try { await navigator.clipboard.writeText(report); ok = true; } catch { const t = el('textarea'); t.value = report; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { /* 浏览器禁止写剪贴板 */ } t.remove(); }
+  ui.copy.textContent = ok ? '已复制' : '浏览器不让复制'; setTimeout(() => { ui.copy.textContent = '复制结果'; }, 1800); return ok;
+}
+function showSelftest() {
+  const r = selftest(), body = $('#sheet tbody'); openCard('评选规则自检', [['输入'], ['画质最佳'], ['效率最高'], ['甜点档'], ['结果']]);
+  for (const c of r.cases) { const tr = el('tr', c.ok ? '' : 'now'); tr.append(el('td', '', c.name), ...c.got.map(v => el('td', '', v === null ? '无' : 'T' + v)), el('td', c.ok ? '' : 'note', c.ok ? '通过' : `应为 ${c.want.map(v => v === null ? '无' : 'T' + v).join(' / ')}`)); body.append(tr); }
+  say(r.ok ? '全部通过。' : '有用例没通过，评选结论不可信。'); return r;
+}
+
+// ---------- 输入：左键画笔，右键或中键转视角，滚轮缩放；触屏单指画、双指转与缩放 ----------
+function bindInput() {
+  const pts = new Map(); let orbit = null; const turn = (dx, dy) => { cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.004, -0.2, 1.45); }, zoom = k => { cam.dist = clamp(cam.dist * k, 6, 70); };
+  const pair = () => { const [a, b] = [...pts.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
+  const ring = e => { if (e.pointerType === 'touch' || orbit || busy || !cam.u) { ui.ring.hidden = true; return; } const g = brush.kind === 'ball' && world.ball, c = g ? g.c : cam.at.map((v, i) => v + cam.u.f[i] * brush.depth), z = Math.max(1, dot(c.map((v, i) => v - cam.u.uEye[i]), cam.u.f)), px = brush.r / (cam.tan * z) * innerHeight; ui.ring.hidden = false; ui.ring.style.width = ui.ring.style.height = px + 'px'; ui.ring.style.transform = `translate(${e.clientX - px / 2}px, ${e.clientY - px / 2}px)`; };
+  canvas.addEventListener('contextmenu', e => e.preventDefault()); canvas.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+  canvas.addEventListener('pointerdown', e => {
+    if (busy || !ready) return; canvas.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts.size === 2) { brush.stop(); orbit = pair(); } else if (e.button === 0 && !e.shiftKey) brush.start(e.clientX, e.clientY); else { orbit = { x: e.clientX, y: e.clientY, d: 0 }; canvas.classList.add('orbit'); } ring(e);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (pts.has(e.pointerId)) pts.set(e.pointerId, [e.clientX, e.clientY]); ring(e);
+    if (orbit) { if (orbit.d && pts.size < 2) return; const n = orbit.d ? pair() : { x: e.clientX, y: e.clientY, d: 0 }; turn(n.x - orbit.x, n.y - orbit.y); if (n.d) zoom(orbit.d / n.d); orbit = n; } else brush.move(e.clientX, e.clientY);
+  });
+  for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, e => { if (!pts.delete(e.pointerId)) return; if (!pts.size) { orbit = null; canvas.classList.remove('orbit'); } brush.stop(); });
+  canvas.addEventListener('pointerleave', () => { ui.ring.hidden = true; });
+  canvas.addEventListener('wheel', e => { e.preventDefault(); if (!busy) zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0011)); }, { passive: false });
+  addEventListener('blur', () => { pts.clear(); orbit = null; canvas.classList.remove('orbit'); brush.stop(); });
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return; if (e.code === 'Escape') { closeCard(); return; } if (document.body.classList.contains('testing')) { if (e.code === 'Tab') e.preventDefault(); return; } const d = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+    if (d) loadScene(+d[1]); else if (e.code === 'KeyX') restart(); else if (e.code === 'KeyP') pause(); else if (e.code === 'KeyC') cam.home(); else if (e.code === 'Tab' && !e.shiftKey) { e.preventDefault(); setPanel(document.body.classList.contains('closed')); }
+  });
+}
+
+// ---------- 启动 ----------
+function explain(why) { $('#why').textContent = why; $('#nogl').hidden = false; $('#boot').remove(); document.body.classList.add('bare'); window.volLab = { fallback: true, why, S, errors }; }
+async function boot() {
+  if (!GPU.ok) { explain(GPU.why); return; }
+  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; const b = document.createElement('div'); b.id = 'boot'; b.innerHTML = '<p>显卡暂时中断，正在恢复画面…</p>'; document.body.append(b); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
+  buildPrograms(); const all = Object.values(PROG), tip = $('#boot p');
+  for (;;) { const n = all.filter(o => !GPU.par || gl.getProgramParameter(o.p, GPU.par.COMPLETION_STATUS_KHR)).length; tip.textContent = `正在编译着色器 ${n}/${all.length}`; await new Promise(r => setTimeout(r, 20)); if (n === all.length || gl.isContextLost()) break; }
+  all.forEach(finish); noise = tex3([32, 32, 32], gl.RGBA8, 1, gl.REPEAT); fill(use('noise'), noise);
+  if (STORES[Q.get('store')]) S.store = Q.get('store'); if (DRAWS[Q.get('draw')]) S.draw = Q.get('draw'); if (+Q.get('px') > 0) S.px = clamp(+Q.get('px'), 0.1, 4) * 1e6; if (Q.get('panel') === '0') document.body.classList.add('bare');
+  world = new World(); view = new View(world); buildUI(); setPanel(!narrow.matches); aim(0); const fixed = Q.has('tier') || Q.get('auto') === '0'; if (fixed) { stopAuto(); applyTier(Q.has('tier') ? +Q.get('tier') : 2); } else startAuto(); loadScene(+Q.get('scene') || 1);
+  bindInput(); window.volLab = { S, setTier, setStore, setDraw, loadScene, bench, step, stats, errors, probe, runBench, judge, tierBytes: id => tierBytes(TIERS[id], storeOf(TIERS[id])), brush, get report() { return report; }, rows: null, selftest: null };
+  await fence(); $('#boot').classList.add('gone'); setTimeout(() => $('#boot') && $('#boot').remove(), 400); ready = true; last = performance.now(); requestAnimationFrame(frame);
+  if (Q.get('selftest') === '1') window.volLab.selftest = showSelftest();
+  if (Q.get('bench') === '1') window.volLab.rows = await runBench();
+}
+/** 立刻走 n 步固定步长并画一帧 */
+function step(n = 1) { for (let i = 0; i < n; i++) sim.step(); paint(); return world.frame; }
+boot().catch(e => { console.error(e); explain('显卡没能完成初始化：' + String(e && e.message || e).split('\n')[0].slice(0, 160)); });
+})();
+</script>
+</body>
+</html>

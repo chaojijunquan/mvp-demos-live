@@ -27,8 +27,9 @@ button,input,output{font:inherit;color:inherit}button{cursor:pointer;border:0;ba
 kbd{display:inline-block;min-width:18px;padding:0 5px;margin-right:5px;border:1px solid var(--line2);border-radius:4px;background:rgba(10,14,19,.6);font:11px/17px var(--num);text-align:center;color:#dfe8ee;text-shadow:none}
 #panel{position:fixed;top:0;right:0;bottom:0;width:300px;display:flex;flex-direction:column;background:var(--panel);border-left:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s;z-index:3}.closed #panel{transform:translateX(100%);visibility:hidden;transition:transform .22s cubic-bezier(.2,.7,.2,1),visibility 0s .22s}
 #tab{position:fixed;z-index:4;top:50%;right:300px;width:20px;height:56px;margin-top:-28px;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);transition:right .22s cubic-bezier(.2,.7,.2,1);color:var(--dim)}#tab:hover{color:#fff}#tab::before{content:"";display:block;width:7px;height:7px;margin:0 auto;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:translateX(-2px) rotate(45deg)}.closed #tab{right:0}.closed #tab::before{transform:translateX(2px) rotate(-135deg)}
-.top{flex:none;display:flex;align-items:center;justify-content:space-between;height:44px;padding:0 14px;border-bottom:1px solid var(--line)}.top a{color:var(--a);text-decoration:none;font-weight:600}.top a:hover{text-decoration:underline}
-.stat{font:12px/1 var(--num);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}.stat b{font-size:15px;font-weight:600;color:var(--ink)}
+.top{flex:none;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;min-height:44px;padding:8px 14px;border-bottom:1px solid var(--line)}.top a{color:var(--a);text-decoration:none;font-weight:600;line-height:28px}.top a:hover{text-decoration:underline}
+.stat{font:12px/1.35 var(--num);color:var(--dim);font-variant-numeric:tabular-nums;text-align:right;max-width:210px}.stat b{font-size:15px;font-weight:600;color:var(--ink)}
+#igpu{display:block;margin-top:3px;font:11px/1.35 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--b);text-align:right}#igpu[hidden]{display:none}#leg{color:var(--b);font-size:12px}
 .body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:9px 14px 8px;scrollbar-width:thin;scrollbar-color:#3a4650 transparent}
 section{margin-bottom:9px}.in{display:grid;grid-template-columns:36px 1fr;align-items:center}.in h2{margin:0}h2{margin:0 0 5px;font-size:12px;font-weight:600;color:var(--dim);display:flex;justify-content:space-between}h2 span{font:11.5px/1.5 var(--num);font-weight:400}
 .seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{flex:1 1 0;min-width:0;height:27px;padding:0 4px;border-radius:6px;background:rgba(170,200,220,.08);color:#cbd6dd;font-size:12.5px;white-space:nowrap;transition:background .12s}.seg button:hover{background:rgba(170,200,220,.18);color:#fff}.seg button.on{background:#1b7f97;color:#fff}
@@ -60,7 +61,7 @@ input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:line
 </div>
 <button id="tab" type="button" aria-controls="panel" aria-label="控制台"></button>
 <aside id="panel" aria-label="控制台">
-  <div class="top"><a href="../index.html">← 返回大厅</a><span class="stat" data-gl><b id="fps">60</b> FPS&ensp;<b id="ms">—</b> ms</span></div>
+  <div class="top"><a href="../index.html">← 返回大厅</a><span class="stat" data-gl><span><b id="fps">60</b> FPS&ensp;<b id="ms">—</b> ms<b id="leg" hidden> · 旧参数</b></span><span id="igpu" hidden></span></span></div>
   <div class="body">
     <p id="flatnote"></p>
     <section><h2>预设场景</h2><div class="seg" id="presets"></div></section>
@@ -585,15 +586,16 @@ function layers(...vols) {
 function runLayers(o, L, n = L.fbos.length) { gl.viewport(0, 0, L.w, L.h); const loc = o.u.uK && o.u.uK[0]; gl.bindVertexArray(VAO0); for (let k = 0; k < n; k++) { gl.bindFramebuffer(gl.FRAMEBUFFER, L.fbos[k]); if (loc) gl.uniform1i(loc, k); gl.drawArrays(gl.TRIANGLES, 0, 3); } }
 function runTo(t) { gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.viewport(0, 0, t.w, t.h); tri(); }
 function free(...xs) { for (const x of xs) { if (!x) continue; if (x.fbos) x.fbos.forEach(f => gl.deleteFramebuffer(f)); if (x.fbo) gl.deleteFramebuffer(x.fbo); if (x.depth) gl.deleteTexture(x.depth); if (x.tex) { gl.deleteTexture(x.tex); VRAM -= x.bytes || 0; } } }
+function freeGrid(g) { if (!g) return; free(g.S, g.SL, ...g.V, g.C, g.VL, g.PL, ...g.A, ...g.B, ...g.AL, g.L, g.LL, ...g.T, g.TL); g.lv.forEach(l => free(l.a, l.f, ...l.p)); }
 function ubo(binding, floats) { const b = gl.createBuffer(); gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferData(gl.UNIFORM_BUFFER, floats * 4, gl.DYNAMIC_DRAW); gl.bindBufferBase(gl.UNIFORM_BUFFER, binding, b); const d = new Float32Array(floats); return { d, up(n = floats) { gl.bindBuffer(gl.UNIFORM_BUFFER, b); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, d, 0, n); } }; }
 // ============================================================================
 // 三、流体求解器：每步 = 速度 → 散度 → 多重网格压力 → 投影 → 状态
 // ============================================================================
 const DOM = { x: -32, z: -20, sx: 64, sz: 40, sy: 16 };
 const QUALITY = [
-  { name: '流畅', nx: 96, ny: 60, pre: 1, post: 1, coarse: 6, cheap: true, steps: 36 },
-  { name: '标准', nx: 128, ny: 80, pre: 1, post: 2, coarse: 8, cheap: false, steps: 56 },
-  { name: '精细', nx: 192, ny: 120, pre: 2, post: 2, coarse: 10, cheap: false, steps: 84 },
+  { name: '流畅', nx: 96, ny: 60, pre: 1, post: 1, coarse: 6, cheap: true, steps: 28 },
+  { name: '标准', nx: 128, ny: 80, pre: 1, post: 2, coarse: 8, cheap: false, steps: 36 },
+  { name: '精细', nx: 192, ny: 120, pre: 2, post: 2, coarse: 10, cheap: false, steps: 56 },
   { name: '极简', nx: 64, ny: 40, pre: 1, post: 1, coarse: 6, cheap: true, steps: 26 },   // 只给没有独立显卡加速的机器自动使用
 ];
 // 粗级系数的缩放。修正量用常量插值，取 0.25 会越过头，连着几级就发散；0.44 实测在全部档位都收敛
@@ -613,27 +615,35 @@ class Solver {
     this.noise = tex3(64, 64, 64, gl.RGBA8, gl.LINEAR, gl.REPEAT); const L = layers(this.noise); use(PROG.noise); runLayers(PROG.noise, L); L.fbos.forEach(f => gl.deleteFramebuffer(f));
     this.emitT = target(160, 20, gl.RGBA16F); this.glow = tex3(32, 20, 5, gl.RGBA16F); this.glowL = layers(this.glow); this.glowHot = 0;
     this.probeT = target(MAX_PROBE, 3, GPU.rf); this.pts = new Float32Array(MAX_PROBE * 4); this.read = new Float32Array(MAX_PROBE * 12); this.raw = new Float32Array(MAX_PROBE * 12); this.pbo = [0, 1, 2].map(() => ({ b: gl.createBuffer(), s: null, f: 0 }));
-    this.halfRead = false; this.g = null; this.solidOn = true; this.time = 0;
+    this.halfRead = false; this.g = null; this.held = null; this.solidOn = true; this.time = 0;
   }
 
-  /** 换网格。keep 为真时把流场搬到新网格上，画面不清空 */
+  /** 换网格。keep 为真时把流场搬到新网格上，画面不清空。held 里同尺寸的网格直接复用，避免预热结束时再分配一次 */
   setGrid(n, qi, keep) {
-    const q = QUALITY[qi], old = this.g; if (old && old.n === n && old.qi === qi) return; const nx = q.nx, ny = q.ny, h = DOM.sx / nx, dz = DOM.sy / n, g = { n, qi, q, nx, ny, h, dz };
-    const v = () => tex3(nx + 1, ny + 1, n + 1, gl.RGBA16F), s = () => tex3(nx * 2, ny * 2, n, gl.RGBA16F);
-    g.S = tex3(nx + 1, ny + 1, n + 1, gl.RGBA8); g.SL = layers(g.S);
-    g.V = [v(), v()]; g.C = v(); g.VL = layers(g.V[1]); g.PL = layers(g.V[0], g.C); g.A = [s(), s()]; g.B = [s(), s()]; g.AL = [layers(g.A[0], g.B[0]), layers(g.A[1], g.B[1])]; g.cur = 0;
-    g.L = tex3(nx, ny, n, gl.RGBA8); g.LL = layers(g.L); g.T = [s(), s()]; g.TL = layers(...g.T);
-    g.lv = []; let x = nx, y = ny, z = n, hl = h, dl = dz, cx = 1 / (h * h), iz = 1 / (dz * dz), fz = 1;
-    for (let l = 0; l < 4; l++) {
-      const cols = Math.max(1, Math.round(Math.sqrt((z + 1) * y / x)) || 1), rows = Math.ceil((z + 1) / cols), lv = { x, y, z, cols, cx, iz, fz, id: [x, y, z, cols], a: target((x + 1) * cols, (y + 1) * rows, gl.RGBA8), f: target(x * cols, y * Math.ceil(z / cols), GPU.pf), p: [0, 1].map(() => target(x * cols, y * Math.ceil(z / cols), GPU.pf)) }; g.lv.push(lv);
-      if (x % 2 || y % 2 || x < 16 || y / 2 < 8) break; const nh = hl * 2; fz = z % 2 === 0 && dl < 1.5 * nh ? 2 : 1; x /= 2; y /= 2; hl = nh; cx *= CO; if (fz === 2) { z /= 2; dl *= 2; iz *= CO; }
+    const q = QUALITY[qi], old = this.g;
+    const reuse = this.held && this.held.n === n && this.held.qi === qi ? this.held : null;
+    if (reuse) this.held = null;
+    if (!reuse && old && old.n === n && old.qi === qi) return;
+    let g = reuse;
+    if (!g) {
+      const nx = q.nx, ny = q.ny, h = DOM.sx / nx, dz = DOM.sy / n;
+      g = { n, qi, q, nx, ny, h, dz };
+      const v = () => tex3(nx + 1, ny + 1, n + 1, gl.RGBA16F), s = () => tex3(nx * 2, ny * 2, n, gl.RGBA16F);
+      g.S = tex3(nx + 1, ny + 1, n + 1, gl.RGBA8); g.SL = layers(g.S);
+      g.V = [v(), v()]; g.C = v(); g.VL = layers(g.V[1]); g.PL = layers(g.V[0], g.C); g.A = [s(), s()]; g.B = [s(), s()]; g.AL = [layers(g.A[0], g.B[0]), layers(g.A[1], g.B[1])]; g.cur = 0;
+      g.L = tex3(nx, ny, n, gl.RGBA8); g.LL = layers(g.L); g.T = [s(), s()]; g.TL = layers(...g.T);
+      g.lv = []; let x = nx, y = ny, z = n, hl = h, dl = dz, cx = 1 / (h * h), iz = 1 / (dz * dz), fz = 1;
+      for (let l = 0; l < 4; l++) {
+        const cols = Math.max(1, Math.round(Math.sqrt((z + 1) * y / x)) || 1), rows = Math.ceil((z + 1) / cols), lv = { x, y, z, cols, cx, iz, fz, id: [x, y, z, cols], a: target((x + 1) * cols, (y + 1) * rows, gl.RGBA8), f: target(x * cols, y * Math.ceil(z / cols), GPU.pf), p: [0, 1].map(() => target(x * cols, y * Math.ceil(z / cols), GPU.pf)) }; g.lv.push(lv);
+        if (x % 2 || y % 2 || x < 16 || y / 2 < 8) break; const nh = hl * 2; fz = z % 2 === 0 && dl < 1.5 * nh ? 2 : 1; x /= 2; y /= 2; hl = nh; cx *= CO; if (fz === 2) { z /= 2; dl *= 2; iz *= CO; }
+      }
     }
     this.g = g; this.params(); this.voxelize();
     if (keep && old) {
-      use(PROG.move, { t0: old.A[old.cur], t1: old.B[old.cur] }, { uN: [nx * 2, ny * 2, n] }); runLayers(PROG.move, g.AL[0]);
-      use(PROG.movev, { tV: old.V[0] }, { uN: [nx + 1, ny + 1, n + 1] }); runLayers(PROG.movev, g.PL);
+      use(PROG.move, { t0: old.A[old.cur], t1: old.B[old.cur] }, { uN: [g.nx * 2, g.ny * 2, g.n] }); runLayers(PROG.move, g.AL[0]);
+      use(PROG.movev, { tV: old.V[0] }, { uN: [g.nx + 1, g.ny + 1, g.n + 1] }); runLayers(PROG.movev, g.PL); g.cur = 0;
     } else this.clear();
-    if (old) { free(old.S, old.SL, ...old.V, old.C, old.VL, old.PL, ...old.A, ...old.B, ...old.AL, old.L, old.LL, ...old.T, old.TL); old.lv.forEach(l => free(l.a, l.f, ...l.p)); }
+    if (old && old !== g) freeGrid(old);
   }
 
   clear(fills) {
@@ -826,8 +836,9 @@ void main() {
   float full = L / float(n), ds = full, next = t0 + fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * full * 0.5, A = 0.0; vec3 col = vec3(0.0);
   for (int i = 0; i < n * 2 && next < t1 && A < 0.985; i++) {          // 空处走整步，有烟有火走半步
     float t = next; vec3 p = ro + rd * t, u = ((p - BMIN) / BS).xzy; ds = full; next = t + full;
+    vec4 l0 = lay(tT0, u); vec4 l1 = lay(tT1, u); if (l0.a < 0.003 && l1.r < 0.05) continue;   // 未扰动坐标先判空，空处不取噪声
     vec3 nz = textureLod(tN, p / vec3(7.3, 5.9, 7.3) + vec3(0.0, -uTime * 0.04, 0.0), 0.0).rgb - 0.5; u.z = clamp(u.z + nz.b * 0.7 / uN, 0.0, 1.0);   // 层高扰动，打破整齐的水平面
-    vec4 l0 = lay(tT0, u); vec4 l1 = lay(tT1, u); if (l0.a < 0.003 && l1.r < 0.05) continue; ds = full * 0.5; next = t + ds;
+    l0 = lay(tT0, u); l1 = lay(tT1, u); if (l0.a < 0.003 && l1.r < 0.05) continue; ds = full * 0.5; next = t + ds;
     vec3 vel = l1.ywz, q = p - vel * min(1.0, 3.0 / (length(vel) + 0.01)) * 0.12;            // 细节噪声顺着流向走
     vec3 n2 = textureLod(tN, q / 2.6 + vec3(0.0, -uTime * 0.10, 0.0), 0.0).rgb - 0.5; float dn = uDetail * (nz.r * 1.1 + n2.g * 0.9), m = l0.a, d = max(0.0, m * (1.0 + 1.3 * dn) - 0.14 * (0.7 - dn) * smoothstep(0.8, 0.1, m)) * uDensity;
     vec2 e = min(u.xy, 1.0 - u.xy) * BS.xz; float eg = clamp(min(min(e.x, e.y), BS.y - p.y) / 1.2, 0.0, 1.0); d *= eg;
@@ -914,10 +925,18 @@ const FS_UP = `#version 300 es
 precision highp float; precision highp sampler2D; uniform sampler2D t; uniform vec2 uPx, uOut; uniform float uK; out vec4 o;
 void main() { vec2 uv = gl_FragCoord.xy / uOut; vec3 s = textureLod(t, uv, 0.0).rgb * 4.0; for (int i = 0; i < 4; i++) { vec2 d = vec2(i & 1, i >> 1) * 2.0 - 1.0; s += textureLod(t, uv + d * uPx, 0.0).rgb + textureLod(t, uv + vec2(i < 2 ? d.x * 1.4 : 0.0, i < 2 ? 0.0 : d.x * 1.4) * uPx, 0.0).rgb * 2.0; } o = vec4(s / 16.0 * uK, 1.0); }`;
 const FS_POST = `#version 300 es
-precision highp float; precision highp sampler2D; uniform sampler2D t, tB; uniform vec2 uRes; uniform float uExp, uTime, uVig; out vec4 o;
+precision highp float; precision highp sampler2D; uniform sampler2D t, tB; uniform vec2 uRes; uniform float uExp, uTime, uVig, uFxaa; out vec4 o;
 vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+vec3 grade(vec3 x) { x = aces(x * uExp); return mix(x * 12.92, 1.055 * pow(max(x, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x)); }
+float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+vec3 tap(vec2 p) { return grade(textureLod(t, p, 0.0).rgb + textureLod(tB, p, 0.0).rgb); }
 void main() {
-  vec2 uv = gl_FragCoord.xy / uRes, c = uv - 0.5; vec3 x = texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb + textureLod(tB, uv, 0.0).rgb; x = aces(x * uExp); x = mix(x * 12.92, 1.055 * pow(max(x, 0.0), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, x));
+  vec2 uv = gl_FragCoord.xy / uRes, px = 1.0 / uRes, c = uv - 0.5; vec3 x = grade(texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb + textureLod(tB, uv, 0.0).rgb);
+  if (uFxaa > 0.5) {                                                                 // 关多重采样时：色调映射后的 5 点亮度做边缘检测，沿边混合
+    vec3 n = tap(uv + vec2(0.0, px.y)), s = tap(uv - vec2(0.0, px.y)), e = tap(uv + vec2(px.x, 0.0)), w = tap(uv - vec2(px.x, 0.0));
+    float ln = luma(n), ls = luma(s), le = luma(e), lw = luma(w), lc = luma(x), lh = abs(le - lw), lv = abs(ln - ls), edge = lh + lv, lim = max(0.06, lc * 0.25);
+    if (edge > lim) x = mix(x, lh > lv ? (n + s) * 0.5 : (e + w) * 0.5, clamp((edge - lim) * 3.0, 0.0, 0.6));
+  }
   x *= 1.0 - uVig * dot(c, c); x += (fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime) * 61.0, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0; o = vec4(x, 1.0);
 }`;
 const VS_SKY = `#version 300 es
@@ -1159,12 +1178,26 @@ class World {
     this.burns = b.owners.filter(o => ['tree', 'crate', 'barrel'].includes(o.kind)).map(o => new Burn(o)); this.flags = b.owners.filter(o => o.kind === 'flag');
     this.env = sv.env = { sun: L.sun, sunC: mul(L.sunC, L.k), skyC: mul(L.sky, L.ks), bg: L.bg, top: L.top, colA: P.colA || CYAN, colB: P.colB || AMBER, bA: P.bA || 0, bB: P.bB || 0, fA: P.fade ? P.fade[0] : 0.12, fB: P.fade ? P.fade[1] : 0.12, bT: P.bT || 4.6, fV: P.fV ?? 0.35, cool: P.cool || 1, rotor: [...(P.rotor || [0, 13, 0])], rotorOn: !!P.rotor, tornado: !!P.tornado, sand: P.sand || 0 };
     Object.assign(this.prm, { wind: [...P.wind], buoy: 1, vort: 1, turb: 1, diff: 1, diss: 1, cool: 1, rotor: P.downwash || 15, tornado: 1, dens: 1 }, P.prm); this.ext = P.ext || 1.15; this.detail = P.detail || 1;
-    this.hero.spawn(P.heli ? null : P.hero); this.heli = P.heli ? { p: [...P.rotor], v: [0, 0, 0], a: 0 } : null; sv.solidOn = this.solidOn; sv.setGrid(layers || P.n, qi, false); sv.setSolids(this.solids); this.restart();
+    this.hero.spawn(P.heli ? null : P.hero); this.heli = P.heli ? { p: [...P.rotor], v: [0, 0, 0], a: 0 } : null; sv.solidOn = this.solidOn; this.warmN = layers || P.n; this.warmQ = qi; sv.setSolids(this.solids); this.restart();
   }
-  /** 只重置流场与动态状态，几何不变 */
+  /** 只重置流场与动态状态，几何不变。非旧参数时预热先走极简网格，目标网格先分配好 */
   restart() {
-    const sv = this.sv, P = this.P; sv.time = 0; sv.clear(P.fills); this.burns.forEach(b => b.reset()); this.shots = []; this.jets = []; this.time = 0; this.lastBlast = -99; this.demo = { t: 0, i: 0, s: 0 }; this.auto = !!P.demo && this.autoAllowed !== false; this.warm = P.warm || 0; this.sense = null; this.memo = this.memo && this.memo.id === P.id ? this.memo : { id: P.id, on: null, off: null }; this.since = 0; this.hold = null;
+    const sv = this.sv, P = this.P; sv.time = 0; this.burns.forEach(b => b.reset()); this.shots = []; this.jets = []; this.time = 0; this.lastBlast = -99; this.demo = { t: 0, i: 0, s: 0 }; this.auto = !!P.demo && this.autoAllowed !== false; this.warm = P.warm || 0; this.sense = null; this.memo = this.memo && this.memo.id === P.id ? this.memo : { id: P.id, on: null, off: null }; this.since = 0; this.hold = null;
+    if (!S.legacy && this.warm > 0) this.armWarm();
+    else { if (sv.held) { freeGrid(sv.held); sv.held = null; } if (!sv.g || sv.g.n !== this.warmN || sv.g.qi !== this.warmQ) sv.setGrid(this.warmN, this.warmQ, false); }
+    sv.clear(P.fills); if (sv.g) sv.voxelize();
     sv.lastF = (sv.frame || 0) + 1; sv.read.fill(0); this.hero.spawn(P.heli ? null : P.hero); if (this.heli) { this.heli.p = [...P.rotor]; this.heli.v = [0, 0, 0]; }
+  }
+  /** 预热用 QUALITY[3]、层数不超过 10；目标网格挂在 held 上，结束时 setGrid(目标, 目标, true) 只做搬运 */
+  armWarm() {
+    const sv = this.sv, n = this.warmN, q = this.warmQ, wn = Math.min(n, 10);
+    if (!(sv.held && sv.held.n === n && sv.held.qi === q)) { if (sv.held) { freeGrid(sv.held); sv.held = null; } sv.setGrid(n, q, false); sv.held = sv.g; sv.g = null; }
+    if (!(sv.g && sv.g.n === wn && sv.g.qi === 3)) sv.setGrid(wn, 3, false);
+  }
+  promote() {
+    const sv = this.sv; if (!sv.held) return; const n = this.warmN, q = this.warmQ;
+    if (sv.held.n !== n || sv.held.qi !== q) { freeGrid(sv.held); sv.held = null; }
+    sv.setGrid(n, q, true); this.since = 0; this.sense = null; if (view) view.volScale = volOf(q);
   }
   setSolid(on) { this.solidOn = this.sv.solidOn = on; this.sv.params(); this.sv.voxelize(); this.since = 0; }
 
@@ -1204,7 +1237,7 @@ class World {
   }
 
   step(dt) {
-    const P = this.P, h = this.hero, I = this.input, sv = this.sv, list = []; this.time += dt; this.since += dt; if (this.warm > 0) this.warm--; this.jets = []; this.shake *= Math.exp(-5 * dt);
+    const P = this.P, h = this.hero, I = this.input, sv = this.sv, list = []; this.time += dt; const warming = this.warm > 0; if (warming) this.warm--; else this.since += dt; this.jets = []; this.shake *= Math.exp(-5 * dt);
     if (this.auto) this.runDemo(dt); else { h.move = I.move; h.run = I.run; this.hold = null; }
     if (h.on) { let x = 0, z = 0, n = 0; for (let i = 0; i < 4; i++) { const q = sv.at(i); if (q.ok > 0.3) { x += q.u; z += q.v; n++; } } h.wind = n && this.warm <= 0 ? [x / n, z / n] : [0, 0]; h.step(dt, this.solids); }
     if (this.heli) { const e = this.heli, k = 1 - Math.exp(-2.2 * dt); [I.move[0] * 9, I.lift * 4, I.move[1] * 9].forEach((t, i) => { e.v[i] += (t - e.v[i]) * k; e.p[i] += e.v[i] * dt; }); e.p[0] = clamp(e.p[0], -24, 24); e.p[1] = clamp(e.p[1], 5, 14); e.p[2] = clamp(e.p[2], -13, 13); e.a += dt * 31; this.env.rotor = e.p; }
@@ -1281,13 +1314,14 @@ class View {
     this.shadow = { tex: t, fbo: gl.createFramebuffer() }; gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
     const a = new Mesh(); a.cyl([0, 0, 0], [0.62, 0, 0], 0.045, 0.045, [1, 1, 1], 0, 8); a.cyl([0.62, 0, 0], [1, 0, 0], 0.15, 0.002, [1, 1, 1], 0, 10); this.arrow = upload(a);
     const c = new Mesh(); c.box([0, 0, 0], [0.5, 0.5, 0.5], [1, 1, 1], 0); this.vox = upload(c); this.vox.inst = gl.createBuffer(); gl.bindVertexArray(this.vox.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.vox.inst); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(4, 1); gl.bindVertexArray(null);
-    this.explode = 0; this.volScale = 0.75; this.W = 0; this.q = []; this.gpuMs = 0;
+    this.explode = 0; this.volScale = 0.5; this.W = 0; this.q = []; this.gpuMs = 0; this.msaaOn = false;
   }
   resize(W, H) {
-    if (W === this.W && H === this.H) return; if (this.W) { free(this.hdr, this.vol, ...this.bloom); gl.deleteFramebuffer(this.hdrD); if (this.ms) { gl.deleteFramebuffer(this.ms.fbo); this.ms.rb.forEach(r => gl.deleteRenderbuffer(r)); } } this.W = W; this.H = H;
+    const msaaOn = !!(S.msaa && GPU.samples > 1);
+    if (W === this.W && H === this.H && this.msaaOn === msaaOn) return; if (this.W) { free(this.hdr, this.vol, ...this.bloom); gl.deleteFramebuffer(this.hdrD); if (this.ms) { gl.deleteFramebuffer(this.ms.fbo); this.ms.rb.forEach(r => gl.deleteRenderbuffer(r)); } } this.W = W; this.H = H; this.msaaOn = msaaOn;
     const dep = gl.createTexture(); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, dep); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, W, H); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     this.hdr = target(W, H, gl.RGBA16F, gl.LINEAR); this.hdr.depth = dep; this.hdrD = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdrD); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.hdr.tex, 0); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, dep, 0);
-    this.ms = null; if (GPU.samples > 1) { const f = gl.createFramebuffer(), rb = [gl.RGBA16F, gl.DEPTH_COMPONENT24].map((fmt, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, GPU.samples, fmt, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; }); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) this.ms = { fbo: f, rb }; else { gl.deleteFramebuffer(f); rb.forEach(r => gl.deleteRenderbuffer(r)); } }
+    this.ms = null; if (msaaOn) { const f = gl.createFramebuffer(), rb = [gl.RGBA16F, gl.DEPTH_COMPONENT24].map((fmt, i) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, GPU.samples, fmt, W, H); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, i ? gl.DEPTH_ATTACHMENT : gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, r); return r; }); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) this.ms = { fbo: f, rb }; else { gl.deleteFramebuffer(f); rb.forEach(r => gl.deleteRenderbuffer(r)); } }
     this.bloom = []; let w = W, h = H; for (let i = 0; i < 5; i++) { w = Math.max(4, w >> 1); h = Math.max(4, h >> 1); this.bloom.push(target(w, h, gl.RGBA16F, gl.LINEAR)); } this.vol = null;
   }
   volTarget() { const w = Math.max(8, Math.round(this.W * this.volScale)), h = Math.max(8, Math.round(this.H * this.volScale)); if (this.vol && this.vol.w === w && this.vol.h === h) return this.vol; free(this.vol); return this.vol = target(w, h, gl.RGBA16F, gl.LINEAR); }
@@ -1306,7 +1340,7 @@ class View {
 
   render(w, cam, o) {
     const sv = this.sv, g = sv.g, E = w.env, P = w.P, { W, H } = this, grid = [g.nx, g.ny, g.n], ct = o.mode === 2;
-    sv.light(E); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    if (o.light !== false) sv.light(E); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
     const c = [0, 3, 0], sv3 = M4.look(c.map((v, i) => v + E.sun[i] * 90), c, [0, 1, 0]), svp = M4.mul(M4.ortho(80, 80, 10, 170), sv3);
     const sceneTex = { tV: g.V[0], tL: g.L, tG: sv.glow, tS: g.S, tSh: this.shadow }, common = { uTime: w.time, uGrid: grid };
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadow.fbo); gl.viewport(0, 0, this.SN, this.SN); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2); let p = use(PROG.shadow, { tV: g.V[0] }, { uVP: svp, ...common }); if (!ct) this.geometry(p, w); gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -1325,7 +1359,7 @@ class View {
     if (w.jets.length) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.bindVertexArray(VAO0); const cl = [0, 1, 2].map(i => 0.62 * (E.sunC[i] * 0.5 + E.skyC[i] * 0.9) + 0.03); for (const j of w.jets) { use(PROG.jet, null, { uVP: cam.vp, uA: j.a, uB: j.b, uEye: cam.eye, uLen: j.l, uTime: w.time, uCol: cl }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 420); } }
     gl.depthMask(false); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (o.mode === 0) {
-      const v = this.volTarget(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use(PROG.march, { tD: { tex: this.hdr.depth }, tT0: g.T[0], tT1: g.T[1], tN: sv.noise }, { uInv: cam.inv, uRes: [v.w, v.h], uN: g.n, uDetail: w.detail, uDensity: w.prm.dens, uExt: w.ext, uFire: fire, uTime: w.time, uSteps: g.q.steps }); runTo(v);
+      const v = this.volTarget(); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); use(PROG.march, { tD: { tex: this.hdr.depth }, tT0: g.T[0], tT1: g.T[1], tN: sv.noise }, { uInv: cam.inv, uRes: [v.w, v.h], uN: g.n, uDetail: w.detail, uDensity: w.prm.dens, uExt: w.ext, uFire: fire, uTime: w.time, uSteps: stepsOf(g.qi) }); runTo(v);
       gl.enable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, this.hdr.fbo); gl.viewport(0, 0, W, H); use(PROG.copy, { tF: v, tDepth: { tex: this.hdr.depth } }, { uFull: [W, H], uLow: [v.w, v.h], uUp: v.w === W ? 0 : 1 }); tri();
     } else {
       gl.enable(gl.BLEND); gl.enable(gl.DEPTH_TEST); use(PROG.sheet, { t0: g.A[g.cur], t1: g.B[g.cur], tV: g.V[0], tC: g.C, tS: g.S, tT0: g.T[0], tP: g.lv[0].p[0] }, { ...lift, uFlip: cam.dir[1] < 0 ? 1 : 0, uL: g.lv[0].id, uView: o.view, uExt: w.ext, uFire: fire, uDensity: w.prm.dens, uSolid: sol, uRdY: cam.dir[1], uLine: P.light === 'studio' ? [0.03, 0.16, 0.24] : [0.30, 0.80, 0.95] }); gl.bindVertexArray(VAO0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, g.n);
@@ -1333,14 +1367,14 @@ class View {
     // 辉光：逐级缩小再逐级叠回
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); let src = this.hdr; this.bloom.forEach((b, i) => { use(PROG.down, { t: src }, { uPx: [1 / src.w, 1 / src.h], uCut: i ? 0 : 1.15 }); runTo(b); src = b; }); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
     for (let i = this.bloom.length - 1; i > 0; i--) { const b = this.bloom[i], d = this.bloom[i - 1]; use(PROG.up, { t: b }, { uPx: [1 / b.w, 1 / b.h], uOut: [d.w, d.h], uK: 0.72 }); runTo(d); } gl.disable(gl.BLEND);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); use(PROG.post, { t: this.hdr, tB: this.bloom[0] }, { uRes: [W, H], uExp: P.exposure || 0.95, uTime: w.time, uVig: ['night', 'side', 'dusk'].includes(P.light) ? 0.55 : 0.28 }); tri(); gl.depthMask(true);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); use(PROG.post, { t: this.hdr, tB: this.bloom[0] }, { uRes: [W, H], uExp: P.exposure || 0.95, uTime: w.time, uVig: ['night', 'side', 'dusk'].includes(P.light) ? 0.55 : 0.28, uFxaa: S.msaa ? 0 : 1 }); tri(); gl.depthMask(true);
   }
 
   /** 显卡计时：把求解与绘制整帧包起来，几帧后取结果 */
   begin() { this.open = null; if (GPU.timer && this.q.length < 4) { this.open = gl.createQuery(); gl.beginQuery(GPU.timer.TIME_ELAPSED_EXT, this.open); } }
   end() {
     if (this.open) { gl.endQuery(GPU.timer.TIME_ELAPSED_EXT); this.q.push(this.open); this.open = null; }
-    while (this.q.length && gl.getQueryParameter(this.q[0], gl.QUERY_RESULT_AVAILABLE)) { const x = this.q.shift(); if (!gl.getParameter(GPU.timer.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; this.gpuMs = this.gpuMs ? this.gpuMs * 0.92 + ms * 0.08 : ms; } gl.deleteQuery(x); }
+    while (this.q.length && gl.getQueryParameter(this.q[0], gl.QUERY_RESULT_AVAILABLE)) { const x = this.q.shift(); if (!gl.getParameter(GPU.timer.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(x, gl.QUERY_RESULT) / 1e6; this.gpuRaw = ms; this.gpuMs = this.gpuMs ? this.gpuMs * 0.92 + ms * 0.08 : ms; if (opened && performance.now() - opened > 4000) { gpuAcc += ms; gpuN++; } } gl.deleteQuery(x); }
   }
 }
 // ============================================================================
@@ -1380,9 +1414,10 @@ class Flat {
 // ============================================================================
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), FORCE = Q.get('force'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
-const S = { preset: 1, layers: 0, qi: 1, autoQ: true, mode: 0, view: 0, slice: -1, arrows: true, paused: false, speed: 1, panel: true, solid: true };
+const S = { preset: 1, layers: 0, qi: 1, autoQ: true, mode: 0, view: 0, slice: -1, arrows: true, paused: false, speed: 1, panel: true, solid: true, msaa: false, legacy: false };
 const VIEWS = ['合成', '速度', '涡量', '温度', '压力', '浓度', '开度'], MODES = ['体积渲染', '层面片', 'CT 展开'];
-const cam = new Camera(); let sv, world, view, flat, W = 1, H = 1, cursor = null, last = 0, acc = 0, fps = 60, ui = {}, forced = false, ready = false;
+const cam = new Camera(); let sv, world, view, flat, W = 1, H = 1, cursor = null, last = 0, acc = 0, fps = 60, ui = {}, forced = false, ready = false, pxCap = 1.2e6;
+let opened = 0, maxLate = 0, statFrom = 0, statFrames = 0, gpuAcc = 0, gpuN = 0, warmStepMs = 1.4, warmKnown = false;
 
 const SLIDERS = [
   { k: 'wind', t: '风速', u: 'm/s', a: -12, b: 12, s: 0.5, get: () => world.prm.wind[0], set: v => { world.prm.wind[0] = v; } },
@@ -1398,8 +1433,8 @@ function loadPreset(id) {
 /** CT 展开时把镜头拉远、抬高，切回来再还原 */
 function modeCam() { const c = PRESETS[S.preset - 1].cam; if (S.preset === 8) return S.mode === 2 ? c : { ...c, dist: 36, at: [0, 4, 0], pitch: 35 }; return S.mode === 2 ? { ortho: c.ortho, yaw: c.yaw, pitch: 30, dist: c.ortho ? 50 : 66, at: [0, 17, 0] } : c; }
 function setMode(m) { S.mode = m; forced = false; const c = modeCam(); cam.to = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, at: [...c.at] }; syncUI(); }
-function setLayers(n) { S.layers = n; S.slice = -1; sv.setGrid(n, S.qi, true); syncUI(); }
-function setQuality(q, auto) { S.autoQ = auto; S.qi = q; sv.setGrid(sv.g.n, q, true); view.volScale = [0.5, 0.75, 1][q]; tune.n = 0; syncUI(); }
+function setLayers(n) { S.layers = n; S.slice = -1; if (world) { world.warmN = n; world.warm = 0; } if (sv.held) { freeGrid(sv.held); sv.held = null; } sv.setGrid(n, S.qi, true); syncUI(); }
+function setQuality(q, auto) { if (S.legacy) auto = false; S.autoQ = auto; S.qi = q; if (world) { world.warmQ = q; world.warm = 0; } if (sv.held) { freeGrid(sv.held); sv.held = null; } sv.setGrid(sv.g.n, q, true); view.volScale = volOf(q); tune.n = 0; syncUI(); }
 function setSolid(on) { S.solid = on; if (flat) { flat.solidOn = on; flat.raster(); } else world.setSolid(on); syncUI(); }
 function setPanel(on) { S.panel = on; document.body.classList.toggle('closed', !on); ui.tab.setAttribute('aria-expanded', on); ui.tab.title = on ? '收起控制台（Tab）' : '展开控制台（Tab）'; }
 function reset() { if (flat) flat.reset(); else { world.restart(); acc = 0; } syncUI(); }
@@ -1409,7 +1444,7 @@ const takeOver = () => { if (world) world.auto = false; };
 // ---------- 控制台 ----------
 function buildUI() {
   for (const k of ['presets', 'layers', 'modes', 'views', 'brushes', 'quality', 'params', 'brushrow']) $('#' + k).textContent = '';
-  ui = { panel: $('#panel'), tab: $('#tab'), solid: $('#solid'), see: $('#see'), name: $('#name'), no: $('#no'), read: $('#read'), auto: $('#auto'), keys: $('#keys') }; ui.tab.onclick = () => setPanel(!S.panel); ui.solid.onclick = () => setSolid(!S.solid);
+  ui = { panel: $('#panel'), tab: $('#tab'), solid: $('#solid'), see: $('#see'), name: $('#name'), no: $('#no'), read: $('#read'), auto: $('#auto'), keys: $('#keys'), igpu: $('#igpu'), leg: $('#leg') }; ui.tab.onclick = () => setPanel(!S.panel); ui.solid.onclick = () => setSolid(!S.solid);
   const seg = (host, items, on) => items.map(([v, t, title]) => { const b = el('button', '', t); b.type = 'button'; if (title) b.title = title; b.onclick = () => on(v); host.append(b); b.v = v; return b; });
   ui.presets = seg($('#presets'), PRESETS.map(p => [p.id, `<i>${p.id}</i>${p.name}`]), loadPreset); ui.layers = seg($('#layers'), [5, 10, 20].map(n => [n, `${n} 层`]), setLayers); ui.modes = seg($('#modes'), MODES.map((t, i) => [i, t]), setMode); ui.views = seg($('#views'), VIEWS.map((t, i) => [i, t]), v => { S.view = v; syncUI(); });
   ui.brushes = seg($('#brushes'), BRUSHES, v => { if (flat) flat.brush = v; else world.input.brush = v; syncUI(); }); ui.quality = seg($('#quality'), [[-1, '自动'], [0, '流畅'], [1, '标准'], [2, '精细']], v => v < 0 ? setQuality(S.qi, true) : setQuality(v, false));
@@ -1429,44 +1464,84 @@ function syncUI() {
   const k = (a, b) => `<span><kbd>${a}</kbd>${b}</span>`; ui.keys.innerHTML = flat ? k('左键', '画笔') + k('G', '引爆') + k('V', '固体开关') : (P.heli ? k('WASD', '平移') + k('R F', '升降') : k('WASD', '走动') + k('Shift', '跑') + k('空格', '冲刺')) + k('左键', '画笔') + k('右键', '水雾') + k('G', '引爆') + k('Q E', '旋转') + k('滚轮', '缩放') + k('B', '切视图');
 }
 const num = v => Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1) : v.toFixed(2);
+function storeBench() {
+  if (flat || !view || !sv || !sv.g || world.warm > 0 || sv.held) return; const ms = view.gpuMs || (fps > 1 ? 1000 / fps : 0); if (!(ms > 0)) return;
+  try { localStorage.setItem(S.legacy ? 'vtf.fluid-lab.legacy' : 'vtf.fluid-lab', JSON.stringify({ fps: Math.round(fps), gpuMs: Math.round(ms * 10) / 10, pxCap, msaa: !!S.msaa, vol: view.volScale, steps: stepsOf(sv.g.qi), layers: sv.g.n, qi: S.qi, gpu: GPU.name, legacy: !!S.legacy, at: Date.now() })); } catch (e) { /* 隐私模式没有本地存储时照常跑 */ }
+}
 function readout() {
-  if (flat) return; $('#fps').textContent = Math.round(fps); $('#ms').textContent = view.gpuMs ? view.gpuMs.toFixed(1) : '—'; const s = world.P.sens, m = world.memo, u = s.unit ? ` ${s.unit}` : ''; ui.auto.hidden = !world.auto;
+  if (flat) return; $('#fps').textContent = Math.round(fps); $('#ms').textContent = view.gpuMs ? view.gpuMs.toFixed(1) : '—'; const ig = GPU.name.includes('Intel') || GPU.name.includes('Radeon(TM) Graphics'); ui.igpu.hidden = !ig; if (ig) ui.igpu.textContent = '当前浏览器在用核显。Windows 设置 → 系统 → 屏幕 → 显示卡，把浏览器设为高性能，可换到独显。'; ui.leg.hidden = !S.legacy; storeBench(); const s = world.P.sens, m = world.memo, u = s.unit ? ` ${s.unit}` : ''; ui.auto.hidden = !world.auto;
   let t = `<span>${s.label}</span><b>${world.sense === null ? '—' : s.ch === 'burn' ? world.sense : num(world.sense)}${u}</b>`; if (s.ch !== 'burn' && !s.hero && m.on !== null && m.off !== null) { t += `<span class="cmp">固体开 <b>${num(m.on)}</b></span><span class="cmp">关 <b>${num(m.off)}</b></span>`; } ui.read.innerHTML = t;
 }
 
-// ---------- 画质自适应：只在明显不够流畅时降，显卡很闲时升一次 ----------
-const tune = { n: 0, bad: 0, good: 0, slow: 0, up: false };
-function eco() { S.qi = 3; tune.up = true; view.volScale = 0.4; S.layers = Math.min(S.layers || 10, 10); sv.setGrid(S.layers, 3, true); syncUI(); }
-function autoTune(dt) {
-  if (!S.autoQ || S.paused || document.hidden) return; tune.slow = dt > 0.11 && dt < 3 ? tune.slow + 1 : 0; if (tune.slow > 4 && S.qi !== 3) { eco(); return; }   // 连续几帧都极慢：直接降到最省
-  if (world.warm > 0 || S.qi === 3 || ++tune.n < 60) return; tune.bad = dt > 0.0235 ? tune.bad + 1 : Math.max(0, tune.bad - 0.7); tune.good = view.gpuMs && view.gpuMs < 4 && dt < 0.0185 ? tune.good + 1 : 0;
-  if (tune.bad > 40) { tune.bad = 0; tune.n = 0; tune.up = true; if (view.volScale > 0.5) view.volScale = 0.5; else if (S.qi > 0) { S.qi--; sv.setGrid(sv.g.n, S.qi, true); syncUI(); } else if (view.volScale > 0.4) view.volScale = 0.4; }
-  else if (tune.good > 90 && !tune.up && S.qi === 1) { tune.up = true; S.qi = 2; view.volScale = 1; tune.n = 0; sv.setGrid(sv.g.n, 2, true); syncUI(); }
+// ---------- 画质自适应：17.5 ms 为门槛；降级先动画布和体积，显卡很闲时只升一次画布或多重采样 ----------
+const tune = { n: 0, bad: 0, good: 0, up: false, seen: 0 };
+function volOf(q) { return (S.legacy ? [0.5, 0.75, 1, 0.4] : [0.4, 0.5, 0.75, 0.4])[q] ?? 0.4; }
+function stepsOf(qi) { return S.legacy ? [36, 56, 84, 26][qi] : QUALITY[qi].steps; }
+function eco() { S.qi = 3; tune.up = true; view.volScale = 0.4; pxCap = Math.min(pxCap, 0.9e6); S.layers = Math.min(S.layers || sv.g.n || 10, 10); if (world) { world.warmN = S.layers; world.warm = 0; } if (sv.held) { freeGrid(sv.held); sv.held = null; } sv.setGrid(S.layers, 3, true); syncUI(); }
+function degrade() {
+  tune.bad = 0; tune.good = 0; tune.n = 0; tune.up = true;
+  if (pxCap > 1.2e6 + 1000) { pxCap = 1.2e6; fit(); return; }
+  if (pxCap > 0.9e6 + 1000) { pxCap = 0.9e6; fit(); return; }
+  if (view.volScale > 0.4 + 1e-3) { view.volScale = 0.4; return; }
+  if (S.qi > 0) { S.qi--; if (world) world.warmQ = S.qi; sv.setGrid(sv.g.n, S.qi, true); syncUI(); return; }
+  if ((S.layers || sv.g.n) > 10) { S.layers = 10; if (world) { world.warmN = 10; world.warm = 0; } sv.setGrid(10, S.qi, true); syncUI(); }
+}
+function upgrade() {
+  if (tune.up) return; tune.good = 0; tune.n = 0;
+  if (pxCap < 2.3e6 - 1000) { pxCap = 2.3e6; fit(); return; }
+  if (!S.msaa) { S.msaa = true; view.resize(W, H); tune.up = true; return; }
+  tune.up = true;
+}
+function autoTune() {
+  if (S.legacy || !S.autoQ || S.paused || document.hidden) return;
+  if (world.warm > 0 || sv.held) return; if (++tune.n < 20) return;
+  const ms = view.gpuRaw || 0; if (!(ms > 0) || ms === tune.seen) return; tune.seen = ms;
+  tune.bad = ms > 17.5 ? tune.bad + 1 : 0; tune.good = !tune.up && ms < 6 ? tune.good + 1 : 0;
+  if (tune.bad >= 12) degrade(); else if (tune.good >= 120) upgrade();
 }
 
 // ---------- 每帧 ----------
 const keys = new Set(); let prevPaint = null;
 function sideFrac() { return S.panel && innerWidth > 760 ? 300 / innerWidth : 0; }
-function fit() { const dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(1, Math.sqrt(2.3e6 / (innerWidth * innerHeight * dpr * dpr))) * dpr; W = Math.max(16, Math.round(innerWidth * k)); H = Math.max(16, Math.round(innerHeight * k)); const c = flat ? flat.cv : canvas; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } if (view) view.resize(W, H); }
+function fit() { const dpr = Math.min(devicePixelRatio || 1, 2), k = Math.min(1, Math.sqrt(pxCap / (innerWidth * innerHeight * dpr * dpr))) * dpr; W = Math.max(16, Math.round(innerWidth * k)); H = Math.max(16, Math.round(innerHeight * k)); const c = flat ? flat.cv : canvas; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } if (view) view.resize(W, H); }
 let side = 0;
 function advance(n, dt = 1 / 60) {
+  if (!S.legacy && sv && sv.held && world.warm <= 0) world.promote();
   const I = world.input, a = prevPaint, b = I.paint ? [...I.paint] : null; for (let i = 0; i < n; i++) { if (a && b) I.paint = b.map((v, k) => lerp(a[k], v, (i + 1) / n)); world.step(dt); } if (b) I.paint = b; prevPaint = b; if (n) { world.sync(); I.pv = I.pv.map(v => v * Math.pow(0.8, n)); }
 }
-function draw(dt) {
+function draw(dt, stepped) {
   const P = world.P, k = 1 - Math.exp(-7 * dt); view.explode += ((S.mode === 2 ? 1 : 0) - view.explode) * k; if (Math.abs(view.explode - (S.mode === 2 ? 1 : 0)) < 0.002) view.explode = S.mode === 2 ? 1 : 0; side += (sideFrac() - side) * (1 - Math.exp(-12 * dt));
   if (P.cam.follow && S.mode !== 2 && world.hero.on) cam.to.at = [world.hero.p[0], 1, world.hero.p[2] * 0.8]; if (world.heli && S.mode !== 2) cam.to.at = [world.heli.p[0] * 0.5, 3, world.heli.p[2] * 0.5];
-  cam.ease(dt); cam.build(W, H, side, CALM ? 0 : world.shake, world.time); view.render(world, cam, { mode: S.mode, view: S.view, slice: S.slice, arrows: S.arrows, cursor, cursorR: world.input.r });
+  cam.ease(dt); cam.build(W, H, side, CALM ? 0 : world.shake, world.time);
+  const p = world.prm, stamp = [cam.yaw, cam.pitch, cam.dist, cam.at[0], cam.at[1], cam.at[2], world.shake, side, sv.solidRev || 0, p.wind[0], p.wind[1], p.buoy, p.vort, p.turb, p.diff, p.diss, p.cool, p.rotor, p.tornado, p.dens, S.mode, view.explode];
+  let moved = !draw.stamp; if (draw.stamp) for (let i = 0; i < stamp.length; i++) if (Math.abs(stamp[i] - draw.stamp[i]) > 0.02) { moved = true; break; }
+  draw.stamp = stamp; view.render(world, cam, { mode: S.mode, view: S.view, slice: S.slice, arrows: S.arrows, cursor, cursorR: world.input.r, light: !!stepped || moved });
 }
 function moveInput() {
   const I = world.input, f = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0), r = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0), y = cam.yaw * Math.PI / 180; I.move = [-Math.sin(y) * f + Math.cos(y) * r, -Math.cos(y) * f - Math.sin(y) * r]; I.run = keys.has('ShiftLeft') || keys.has('ShiftRight'); I.lift = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0); if (f || r || I.lift) takeOver();
 }
-let hud = 0, burst = 4;
+let hud = 0, burst = 4, gpuWall = 0;
+const gpuPx = new Uint8Array(4);
+function gpuWait() { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, gpuPx); }
 function frame(now) {
-  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (!ready || raw <= 0) return; const dt = Math.min(raw, 0.05); if (raw < 2) fps += (1 / raw - fps) * (raw > 0.1 ? 0.3 : 0.06); fit();
+  requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (!ready || raw <= 0) return; const dt = Math.min(raw, 0.05); if (raw < 2) fps += (1 / raw - fps) * (raw > 0.1 ? 0.3 : 0.06);
+  if (!opened) opened = now; else if (now - opened > 1000) maxLate = Math.max(maxLate, raw * 1000);
+  if (opened && now - opened > 4000 && view) { if (!statFrom) statFrom = now; else statFrames++; }
+  fit();
   if (flat) { if (!S.paused) flat.step(1 / 60); flat.draw(W, H, sideFrac()); return; }
-  const t = ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * 80 * dt; if (t) cam.to.yaw += t; moveInput(); let n = 0;
-  if (!S.paused) { if (world.warm > 0) { burst = raw > 0.034 ? Math.max(1, burst - 1) : Math.min(8, burst + 1); n = Math.min(burst, world.warm); acc = 0; } else { acc = Math.min(acc + dt * S.speed, 0.05); n = Math.min(2, Math.floor(acc * 60 + 0.12)); acc -= n / 60; } }
-  view.begin(); advance(n); draw(dt); view.end(); autoTune(raw); if ((hud += dt) > 0.2) { hud = 0; readout(); }
+  const wall = performance.now(); if (wall - gpuWall < 4) gpuWait(); gpuWall = performance.now();   // 只在比 240 Hz 还密时回读一像素，把队列拦住。60 / 165 Hz 的正常回调不进来
+  const t = ((keys.has('KeyE') ? 1 : 0) - (keys.has('KeyQ') ? 1 : 0)) * 80 * dt; if (t) cam.to.yaw += t; moveInput(); let n = 0, h = 1 / 60, movedGrid = false;
+  if (!S.paused) {
+    if (!S.legacy && sv.held && world.warm <= 0) { n = 0; acc = 0; movedGrid = true; }   // 这一帧只把预热结果搬回目标网格
+    else if (world.warm > 0 && !S.legacy) { n = Math.max(1, Math.min(world.warm, Math.floor(12 / Math.max(warmStepMs, 0.35)))); h = 1 / 60; acc = 0; }
+    else if (world.warm > 0) { burst = raw > 0.034 ? Math.max(1, burst - 1) : Math.min(8, burst + 1); n = Math.min(burst, world.warm); h = 1 / 60; acc = 0; }
+    else if (S.legacy) { acc = Math.min(acc + dt * S.speed, 0.05); n = Math.min(2, Math.floor(acc * 60 + 0.12)); acc -= n / 60; h = 1 / 60; }
+    else { acc = Math.min(acc + dt * S.speed, 0.05); if (acc >= 1 / 60 - 0.002) { h = Math.min(acc, 1 / 40); n = 1; acc -= h; } }
+  }
+  view.begin(); const simT = performance.now(); advance(n, h);
+  if (!S.legacy && !warmKnown && n > 0 && world.warm > 0) { gpuWait(); warmStepMs = Math.min(4.8, Math.max(0.35, (performance.now() - simT) / n)); warmKnown = true; }
+  if (movedGrid) { view.gpuMs = 0; view.gpuRaw = 0; tune.n = 0; tune.bad = 0; tune.good = 0; tune.seen = 0; }
+  draw(dt, n > 0 || movedGrid); view.end(); if (movedGrid) syncUI(); autoTune(); if ((hud += dt) > 0.2) { hud = 0; readout(); }
 }
 
 // ---------- 输入 ----------
@@ -1497,16 +1572,32 @@ function bindInput(cv) {
 function startFlat(why) {
   document.body.classList.add('flat'); flat = new Flat($('#cpu')); buildUI(); $('#flatnote').textContent = `兼容模式：${why}，改用 CPU 求解一层水平切片。换用新版 Chrome、Edge 或 Firefox 可看到完整的多层体积效果。`; fit(); bindInput($('#cpu')); loadPreset(+Q.get('preset') || 1); $('#boot').remove(); setPanel(innerWidth > 760); ready = true; last = performance.now(); requestAnimationFrame(frame);
 }
+/** 开场预热在第一帧之前按 12 ms 一批做完，避免把几百步堆进 GPU 队列后一次性卡死 */
+async function settleWarm() {
+  if (S.legacy || !world || !(world.warm > 0) || !sv || !sv.held) return;
+  const tip = $('#boot p'); if (tip) tip.textContent = '正在预热流场';
+  let guard = 0;
+  while (world.warm > 0 && sv.held && guard++ < 240) {
+    const n = Math.max(1, Math.min(world.warm, Math.floor(12 / Math.max(warmStepMs, 0.35))));
+    const simT = performance.now(); advance(n, 1 / 60); gpuWait();
+    if (!warmKnown) { warmStepMs = Math.min(4.8, Math.max(0.35, (performance.now() - simT) / n)); warmKnown = true; }
+    await new Promise(r => setTimeout(r, 0));
+  }
+  if (sv.held && world.warm <= 0) { advance(0); gpuWait(); syncUI(); }
+}
 async function boot() {
   const why = FORCE === 'cpu' ? '已指定 CPU 求解' : GPU.ok ? '' : GPU.why; if (why) { startFlat(why); return; }
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); ready = false; const b = el('div', '', '<p>显卡暂时中断，正在恢复画面…</p>'); b.id = 'boot'; document.body.append(b); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
   buildSolverPrograms(); buildRenderPrograms(); const bar = $('#boot i'), tip = $('#boot p');
   for (; ;) { const n = LINKING.filter(o => !GPU.par || gl.getProgramParameter(o.p, GPU.par.COMPLETION_STATUS_KHR)).length; bar.style.transform = `scaleX(${n / LINKING.length})`; tip.textContent = `正在编译求解器 ${n}/${LINKING.length}`; await new Promise(r => setTimeout(r, 30)); if (n === LINKING.length || gl.isContextLost()) break; }
-  sv = new Solver(); world = new World(sv); view = new View(sv); LINKING.forEach(finish); CUR = null; const q = { smooth: 0, standard: 1, fine: 2 }[Q.get('q')] ?? (Q.has('q') ? clamp(+Q.get('q') | 0, 0, 2) : null); if (q !== null) { S.qi = q; S.autoQ = false; view.volScale = [0.5, 0.75, 1][q]; }
+  S.legacy = Q.get('legacy') === '1'; if (S.legacy) { pxCap = 2.3e6; S.msaa = true; S.autoQ = false; }
+  sv = new Solver(); world = new World(sv); view = new View(sv); LINKING.forEach(finish); CUR = null; const q = { smooth: 0, standard: 1, fine: 2 }[Q.get('q')] ?? (Q.has('q') ? clamp(+Q.get('q') | 0, 0, 2) : null); if (q !== null) { S.qi = q; S.autoQ = false; }
+  view.volScale = volOf(S.qi);
   if ([5, 10, 20].includes(+Q.get('layers'))) S.layers = +Q.get('layers'); S.solid = world.solidOn = Q.get('solid') !== '0'; world.autoAllowed = Q.get('auto') !== '0'; buildUI(); setPanel(Q.has('panel') ? Q.get('panel') !== '0' : innerWidth > 760); side = sideFrac(); fit(); loadPreset(+Q.get('preset') || 1); if (Q.has('mode')) { setMode(clamp(+Q.get('mode') | 0, 0, 2)); cam.set(modeCam()); view.explode = S.mode === 2 ? 1 : 0; } if (Q.has('view')) { S.view = clamp(+Q.get('view') | 0, 0, 6); syncUI(); }
-  if (S.autoQ && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU.name)) eco();
+  if (!S.legacy && S.autoQ && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(GPU.name)) eco();
+  await settleWarm();
   bindInput(canvas); $('#boot').classList.add('gone'); setTimeout(() => $('#boot') && $('#boot').remove(), 500); ready = true; last = performance.now(); requestAnimationFrame(frame);
-  window.fluidLab = { S, cam, world, solver: sv, view, setMode, setLayers, setQuality, setSolid, loadPreset, reset, boom, syncUI, readout, get fps() { return fps; }, get gpuMs() { return view.gpuMs; }, step(n) { for (let i = 0; i < n; i++) advance(1); draw(1 / 60); gl.finish(); }, async run(n) { for (let i = 0; i < n; i += 2) { advance(2); if (i % 60 === 0) draw(1 / 60); await new Promise(r => setTimeout(r, 0)); } draw(1 / 60); } };
+  window.fluidLab = { S, cam, world, solver: sv, view, setMode, setLayers, setQuality, setSolid, loadPreset, reset, boom, syncUI, readout, get fps() { return fps; }, get gpuMs() { return view.gpuMs; }, get pxCap() { return pxCap; }, get opened() { return opened; }, get maxLate() { return maxLate; }, bench() { return { fps: statFrom && statFrames ? statFrames / ((performance.now() - statFrom) / 1000) : 0, gpuMs: gpuN ? gpuAcc / gpuN : view.gpuMs, maxLate, frames: statFrames, legacy: !!S.legacy, pxCap, msaa: !!S.msaa, vol: view.volScale, steps: stepsOf(sv.g.qi), layers: sv.g.n, qi: S.qi, warm: world.warm, held: !!sv.held, gpuName: GPU.name, stored: localStorage.getItem(S.legacy ? 'vtf.fluid-lab.legacy' : 'vtf.fluid-lab') }; }, step(n) { for (let i = 0; i < n; i++) advance(1); draw(1 / 60, true); gpuWait(); }, async run(n) { for (let i = 0; i < n; i += 2) { advance(2); if (i % 60 === 0) draw(1 / 60, true); await new Promise(r => setTimeout(r, 0)); } draw(1 / 60, true); } };
 }
 boot().catch(e => { console.error(e); if (!flat) { try { world = null; view = null; startFlat('显卡没能完成初始化'); } catch (x) { console.error(x); } } });
 })();
